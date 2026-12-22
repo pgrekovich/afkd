@@ -2,7 +2,7 @@ import AppKit
 import CoreImage.CIFilterBuiltins
 import SwiftUI
 
-/// Обычное окно со SwiftUI внутри. Живёт, пока открыто.
+/// A regular window with SwiftUI inside. Lives while open.
 @MainActor
 final class PanelWindow: NSObject, NSWindowDelegate {
     private static var open: Set<PanelWindow> = []
@@ -43,7 +43,7 @@ struct QRView: View {
                 Image(nsImage: image).interpolation(.none).resizable().frame(width: 240, height: 240)
                     .padding(12).background(.white, in: .rect(cornerRadius: 12))
             }
-            Text("Наведите камеру телефона: папка откроется в приложении Claude.")
+            Text("Point your phone's camera at it: the folder opens in the Claude app.")
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
         .padding(24)
@@ -75,26 +75,26 @@ struct FolderSettingsView: View {
     var body: some View {
         VStack(spacing: 0) {
             Form {
-                TextField("Имя на телефоне", text: $settings.name, prompt: Text(folder.name))
-                Picker("Новые сессии", selection: $settings.separateWorktrees) {
-                    Text("в общей папке").tag(false)
-                    Text("каждая в своём git worktree").tag(true)
+                TextField("Name on phone", text: $settings.name, prompt: Text(folder.name))
+                Picker("New sessions", selection: $settings.separateWorktrees) {
+                    Text("Share the folder").tag(false)
+                    Text("Get their own git worktree").tag(true)
                 }
                 .disabled(!folder.isInGit)
-                Picker("Разрешения", selection: $settings.permissions) {
-                    Text("как в настройках Claude Code").tag(FolderSettings.Permissions.standard)
-                    Text("править файлы без вопросов").tag(FolderSettings.Permissions.acceptEdits)
-                    Text("только план, без правок").tag(FolderSettings.Permissions.plan)
-                    Text("автоматический режим").tag(FolderSettings.Permissions.auto)
+                Picker("Permissions", selection: $settings.permissions) {
+                    Text("Same as in Claude Code").tag(FolderSettings.Permissions.standard)
+                    Text("Edit files without asking").tag(FolderSettings.Permissions.acceptEdits)
+                    Text("Plan only, no edits").tag(FolderSettings.Permissions.plan)
+                    Text("Auto mode").tag(FolderSettings.Permissions.auto)
                 }
-                Text("После сохранения сервер перезапустится. Настройки действуют на новые сессии.")
+                Text("Saving restarts the server. Settings apply to new sessions.")
                     .font(.callout).foregroundStyle(.secondary)
             }
             .formStyle(.grouped)
             HStack {
                 Spacer()
-                Button("Отмена", action: close).keyboardShortcut(.cancelAction)
-                Button("Сохранить") {
+                Button("Cancel", action: close).keyboardShortcut(.cancelAction)
+                Button("Save") {
                     settings.name = settings.name.trimmingCharacters(in: .whitespacesAndNewlines)
                     save(settings)
                     close()

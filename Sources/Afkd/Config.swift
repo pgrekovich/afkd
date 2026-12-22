@@ -1,11 +1,11 @@
 import Foundation
 
-/// Источник правды: по нему генерируются все plist.
+/// The source of truth: every plist is generated from it.
 struct Config: Codable, Equatable {
     var folders: [Folder] = []
-    /// Не давать маку заснуть, пока включена хотя бы одна папка.
+    /// Keep the Mac awake while at least one folder is on.
     var keepAwake = false
-    /// Пути к CLI, заданные вручную: id агента -> путь.
+    /// CLI paths set by hand: agent id -> path.
     var executables: [String: String] = [:]
 }
 
@@ -18,7 +18,7 @@ struct Folder: Codable, Hashable, Identifiable, Sendable {
     var id: String { "\(agent):\(path)" }
     var name: String { settings.name.isEmpty ? URL(fileURLWithPath: path).lastPathComponent : settings.name }
 
-    /// Папка или одна из внешних лежит в git: только тогда возможны отдельные worktree.
+    /// The folder or one of its parents is in git: only then are separate worktrees possible.
     var isInGit: Bool {
         var url = URL(fileURLWithPath: path)
         while url.path != "/" {
@@ -34,9 +34,9 @@ struct FolderSettings: Codable, Hashable, Sendable {
         case standard, acceptEdits, plan, auto
     }
 
-    /// Имя на телефоне. Пустое: решает CLI.
+    /// Name on the phone. Empty: the CLI decides.
     var name = ""
-    /// Отдельный git worktree на каждую сессию.
+    /// A separate git worktree for each session.
     var separateWorktrees = false
     var permissions = Permissions.standard
 }

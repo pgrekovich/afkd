@@ -39,9 +39,9 @@ import Testing
         let good = #"warning\n{"loggedIn": true, "authMethod": "claude.ai", "subscriptionType": "team", "loginExpiresAt": "2027-01-20T08:08:19.461Z"}"#
         guard case .ok("Team", let expires?) = state(good) else { Issue.record("\(state(good))"); return }
         #expect(expires.formatted(.iso8601.year().month().day()) == "2027-01-20")
-        #expect(state(good.replacing("2027", with: "2026")) == .needed("срок входа истёк"))
-        #expect(state(#"{"loggedIn": true, "authMethod": "oauth_token"}"#) == .needed("нужен вход через claude.ai"))
-        #expect(state(#"{"loggedIn": false}"#) == .needed("вход не выполнен"))
+        #expect(state(good.replacing("2027", with: "2026")) == .needed("the sign-in has expired"))
+        #expect(state(#"{"loggedIn": true, "authMethod": "oauth_token"}"#) == .needed("a claude.ai sign-in is required"))
+        #expect(state(#"{"loggedIn": false}"#) == .needed("not signed in"))
         #expect(state("command not found") == .unknown)
     }
 }

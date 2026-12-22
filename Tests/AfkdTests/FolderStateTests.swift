@@ -5,7 +5,7 @@ import Testing
 @Suite struct FolderStateTests {
     static let now = Date(timeIntervalSince1970: 1_000_000)
 
-    /// Запуски: сколько секунд назад начался и что вывел. pid это порядковый номер с единицы.
+    /// Runs: how many seconds ago each started and what it printed. pid is its number from one.
     private func state(
         _ runs: [(ago: Int, output: String)], pid: Int32? = nil, loaded: Bool = true,
         edit: (inout FolderState.Facts) -> Void = { _ in }
@@ -22,17 +22,17 @@ import Testing
     @Test func normalLife() {
         #expect(state([(5, "Serving")], pid: 1) == .starting)
         #expect(state([(5, "Ready")], pid: 1) == .working)
-        #expect(state([(100, "[t] что-то новое")], pid: 1) == .unconfirmed("что-то новое"))
-        #expect(state([(40, "Ready")]) == .starting, "упал, launchd ждёт ThrottleInterval")
+        #expect(state([(100, "[t] something new")], pid: 1) == .unconfirmed("something new"))
+        #expect(state([(40, "Ready")]) == .starting, "exited, launchd waits for ThrottleInterval")
         #expect(state([(40, "Ready")], loaded: false) == .stopped)
-        #expect(state([(40, "Ready"), (2, "")], pid: 2) == .starting, "Ready прошлого запуска не считается")
+        #expect(state([(40, "Ready"), (2, "")], pid: 2) == .starting, "an earlier run's Ready does not count")
     }
 
     @Test func failing() {
         let crash = "boom"
         #expect(state([(90, crash), (60, crash)]) == .starting)
         #expect(state([(90, crash), (60, crash), (30, crash)]) == .failing("boom"))
-        #expect(state([(900, crash), (800, crash), (30, crash)]) == .starting, "старые сбои забываются")
+        #expect(state([(900, crash), (800, crash), (30, crash)]) == .starting, "old failures are forgotten")
         #expect(state([(120, crash), (90, crash), (60, crash), (20, "Ready")], pid: 4) == .failing("Ready"))
         #expect(state([(200, crash), (170, crash), (140, crash), (90, "Ready")], pid: 4) == .working)
     }
@@ -42,7 +42,7 @@ import Testing
         #expect(state([(5, "already served by a terminal")], pid: 1) == .occupied)
         #expect(state([(5, "Ready")], pid: 1) { $0.enabled = false } == .off)
         #expect(state([(5, "Ready")], pid: 1) { $0.exists = false } == .missing)
-        #expect(state([(5, "Ready")], pid: 1) { $0.login = .needed("срок") } == .needsLogin("срок"))
+        #expect(state([(5, "Ready")], pid: 1) { $0.login = .needed("expired") } == .needsLogin("expired"))
         #expect(state([(90, ""), (60, ""), (30, "")]) { $0.online = false } == .offline)
     }
 

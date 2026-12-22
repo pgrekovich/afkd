@@ -7,8 +7,8 @@ import Testing
         let home = FileManager.default.temporaryDirectory.appending(path: "afkd-zsh-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
-        // Шумный .zshrc с фоновым процессом: ни то ни другое мешать не должно.
-        try "echo шум\nsleep 5 &\nexport PATH=/from/zshrc:$PATH\n"
+        // A noisy .zshrc with a background process: neither may get in the way.
+        try "echo noise\nsleep 5 &\nexport PATH=/from/zshrc:$PATH\n"
             .write(to: home.appending(path: ".zshrc"), atomically: true, encoding: .utf8)
         setenv("ZDOTDIR", home.path, 1)
         defer { unsetenv("ZDOTDIR") }

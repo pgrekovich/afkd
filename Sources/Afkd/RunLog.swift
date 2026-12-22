@@ -1,6 +1,6 @@
 import Foundation
 
-/// Лог сервера, разрезанный на запуски по меткам обёртки из `LaunchJob`.
+/// A server log split into runs by the marks the `LaunchJob` wrapper leaves.
 struct RunLog: Equatable, Sendable {
     struct Run: Equatable, Sendable {
         let pid: Int32
@@ -13,7 +13,7 @@ struct RunLog: Equatable, Sendable {
     private static let readLimit = 256 * 1024
     private static let sizeLimit = 1024 * 1024
 
-    /// Запуски после последней установки: ручной перезапуск сбоем не считается.
+    /// Runs since the last install: a manual restart is not a failure.
     let runs: [Run]
 
     init(_ text: String) {
@@ -36,7 +36,7 @@ struct RunLog: Equatable, Sendable {
         return String(decoding: (try? file.readToEnd()) ?? Data(), as: UTF8.self)
     }
 
-    /// Отмечает установку и подрезает разросшийся лог. Сервер в это время остановлен.
+    /// Marks an install and trims an overgrown log. The server is stopped meanwhile.
     static func beginInstall(at url: URL) throws {
         let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0
         var text = size > sizeLimit ? tail(of: url) : (try? String(contentsOf: url, encoding: .utf8)) ?? tail(of: url)

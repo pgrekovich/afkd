@@ -6,8 +6,8 @@ enum Shell {
         let output: String
     }
 
-    /// Запускает команду и ждёт её не дольше `timeout`. stderr подмешан в вывод.
-    /// Вывод идёт в файл, а не в pipe: фоновый процесс из .zshrc мог бы держать pipe вечно.
+    /// Runs a command and waits up to `timeout`. stderr is mixed into the output.
+    /// Output goes to a file, not a pipe: a background process from .zshrc could hold a pipe forever.
     static func run(
         _ executable: String, _ arguments: [String],
         environment: [String: String]? = nil, timeout: TimeInterval = 20
@@ -16,7 +16,7 @@ enum Shell {
         FileManager.default.createFile(atPath: outputURL.path, contents: nil, attributes: [.posixPermissions: 0o600])
         defer { try? FileManager.default.removeItem(at: outputURL) }
         guard let output = try? FileHandle(forWritingTo: outputURL) else {
-            return Result(status: -1, output: "нет доступа к временной папке")
+            return Result(status: -1, output: "cannot access the temporary folder")
         }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executable)
@@ -36,7 +36,7 @@ enum Shell {
         return Result(status: process.terminationStatus, output: String(decoding: data, as: UTF8.self))
     }
 
-    /// Минимальное окружение с PATH логин-шелла: без него в сессиях не будет git, node, mise.
+    /// A minimal environment with the login shell's PATH: without it sessions lack git, node, mise.
     static func loginEnvironment() -> [String: String] {
         let mark = "__AFKD__"
         let output = run("/bin/zsh", ["-lic", "print -rn -- \"\(mark)${PATH}\(mark)\""]).output

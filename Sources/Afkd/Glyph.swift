@@ -1,11 +1,11 @@
 import AppKit
 
-/// Значок в строке меню: приглашение командной строки и волны от него, те же, что в design/icon.svg.
+/// The menu bar icon: a shell prompt sending out waves, the same shape as design/icon.svg.
 enum Glyph {
-    /// Когда ни одна папка не включена, вместо волн курсор: `>_`.
+    /// With no folder on, a cursor replaces the waves: `>_`.
     static func image(onAir: Bool) -> NSImage {
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
-            // Координаты из design/icon.svg, поле 564 вокруг центра рисунка (518, 512).
+            // Coordinates from design/icon.svg, a 564 field around the center of the drawing (518, 512).
             let transform = NSAffineTransform()
             transform.scale(by: rect.width / 564)
             transform.translateX(by: -236, yBy: -230)

@@ -1,12 +1,12 @@
 import Foundation
 
-/// CLI, который можно держать доступным с телефона.
-/// Всё, что зависит от конкретного CLI (команды, тексты вывода, проверка входа),
-/// живёт в типах, реализующих эти протоколы. UI и код launchd о нём не знают.
+/// A CLI that can be kept reachable from a phone.
+/// Everything specific to one CLI (commands, output, sign-in check) lives in the types
+/// that implement these protocols. The UI and the launchd code know nothing about it.
 protocol Agent: Sendable {
     var id: String { get }
     var name: String { get }
-    /// Где CLI обычно лежит. Стабильные ссылки, а не путь к версии: переживают обновление.
+    /// Where the CLI usually is. Stable links, not versioned paths, so they survive updates.
     var usualPaths: [String] { get }
     var versionArguments: [String] { get }
     var loginArguments: [String] { get }
@@ -15,28 +15,28 @@ protocol Agent: Sendable {
 }
 
 extension Agent {
-    /// Путь к CLI или nil, если он не установлен.
+    /// Path to the CLI, or nil if it is not installed.
     func locate() -> String? {
         usualPaths.map { NSString(string: $0).expandingTildeInPath }
             .first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 }
 
-/// Агент без своего демона: по серверу на папку, супервизор launchd.
+/// An agent without its own daemon: one server per folder, supervised by launchd.
 protocol FolderAgent: Agent {
-    /// Команда сервера. Одна и та же для первого запуска в терминале и для launchd.
+    /// The server command, the same for the first run in a terminal and for launchd.
     func serverArguments(_ settings: FolderSettings) -> [String]
-    /// Что ответить на вопросы CLI, показывается над терминалом первого запуска.
+    /// How to answer the CLI's questions, shown above the first-run terminal.
     var firstRunHint: String { get }
-    /// Экран терминала первого запуска: все вопросы пройдены, сервер на связи.
+    /// First-run terminal screen: every question is answered and the server is connected.
     func isServing(screen: String) -> Bool
-    /// Вывод одного запуска сервера под launchd (без терминала).
+    /// Output of one server run under launchd (no terminal).
     func phase(log: String) -> ServerPhase
-    /// Ссылка, по которой папка открывается в браузере и на телефоне.
+    /// Link that opens the folder in a browser and on the phone.
     func link(log: String) -> URL?
 }
 
-/// Агент со своим демоном на всю машину: приложение только вызывает его команды.
+/// An agent with its own machine-wide daemon: the app only calls its commands.
 protocol MachineAgent: Agent {
     var startArguments: [String] { get }
     var stopArguments: [String] { get }
@@ -44,12 +44,12 @@ protocol MachineAgent: Agent {
 }
 
 enum ServerPhase: Equatable {
-    /// Готовности ещё не видно. Незнакомый вывод сюда же: ошибкой он не считается.
+    /// Not ready yet. Unknown output lands here too: it is not treated as an error.
     case starting
     case ready
-    /// CLI ждёт ответа человека: доверие папке или разовое согласие.
+    /// The CLI waits for a person: folder trust or one-time consent.
     case needsConfirmation
-    /// В папке уже работает чужой сервер.
+    /// Another server already runs in this folder.
     case occupied
 }
 
@@ -61,9 +61,9 @@ enum LoginState: Equatable, Sendable {
     var summary: String {
         switch self {
         case .ok(let plan, let expires):
-            plan + (expires.map { ", до \($0.formatted(.iso8601.year().month().day()))" } ?? "")
+            plan + (expires.map { ", until \($0.formatted(.iso8601.year().month().day()))" } ?? "")
         case .needed(let reason): reason
-        case .unknown: "не проверен"
+        case .unknown: "not checked"
         }
     }
 }

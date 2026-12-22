@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-/// Один LaunchAgent. Про конкретный CLI знает только команду.
+/// One LaunchAgent. All it knows about a CLI is the command.
 struct LaunchJob: Sendable {
     let label: String
     let command: [String]
@@ -13,7 +13,7 @@ struct LaunchJob: Sendable {
     static let plistDirectory = library.appending(path: "LaunchAgents")
     static let logDirectory = library.appending(path: "Logs/afkd")
 
-    /// Метка папки: понятный слаг плюс хеш пути, чтобы одноимённые папки не столкнулись.
+    /// Folder label: a readable slug plus a path hash, so folders with the same name don't collide.
     static func label(prefix: String, folder: Folder) -> String {
         let name = URL(fileURLWithPath: folder.path).lastPathComponent.lowercased()
         let slug = name.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? String($0) : "-" }.joined()
@@ -21,7 +21,7 @@ struct LaunchJob: Sendable {
         return "\(prefix).\(folder.agent).\(slug)-\(hash)"
     }
 
-    /// Метки всех plist с этим префиксом, в том числе забытых.
+    /// Labels of all plists with this prefix, stray ones included.
     static func installedLabels(prefix: String) -> [String] {
         let files = (try? FileManager.default.contentsOfDirectory(atPath: plistDirectory.path)) ?? []
         return files.filter { $0.hasPrefix(prefix + ".") && $0.hasSuffix(".plist") }.map { String($0.dropLast(6)) }
@@ -34,8 +34,8 @@ struct LaunchJob: Sendable {
     var plist: [String: Any] {
         var plist: [String: Any] = [
             "Label": label,
-            // Обёртка пишет в лог pid и время запуска и заменяет себя сервером (exec),
-            // чтобы `Ready` от прошлого запуска не принять за нынешний и считать сбои.
+            // The wrapper logs its pid and start time and replaces itself with the server (exec),
+            // so an earlier run's `Ready` is not taken for this one, and failures can be counted.
             "ProgramArguments": [
                 "/bin/sh", "-c", "echo \"\(RunLog.startMark)$$ $(date +%s)\"; exec \"$0\" \"$@\"",
             ] + command,
@@ -50,8 +50,8 @@ struct LaunchJob: Sendable {
         return plist
     }
 
-    /// plist на диске совпадает с нужным. PATH не сравнивается: он меняется сам по себе,
-    /// и рвать из-за него живые сессии при запуске приложения нельзя.
+    /// The plist on disk matches the wanted one. PATH is ignored: it changes on its own,
+    /// and that must not cut live sessions when the app starts.
     var isUpToDate: Bool {
         guard let data = try? Data(contentsOf: plistURL),
               var current = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any]
@@ -79,7 +79,7 @@ struct LaunchJob: Sendable {
             .flatMap { Int32($0.dropFirst(6)) }
     }
 
-    /// Пишет plist и (пере)запускает сервер.
+    /// Writes the plist and (re)starts the server.
     func install() throws {
         try unload()
         for url in [Self.logDirectory, Self.plistDirectory] {
@@ -96,14 +96,14 @@ struct LaunchJob: Sendable {
         guard result.status == 0 else { throw Failure(message: "launchctl bootstrap: \(result.output)") }
     }
 
-    /// Останавливает сервер и дожидается его конца, plist остаётся.
+    /// Stops the server and waits for it to end, the plist stays.
     func unload() throws {
         guard status.loaded else { return }
         _ = Shell.run("/bin/launchctl", ["bootout", target])
-        // bootout возвращается раньше, чем процесс завершился, а bootstrap в это время падает.
+        // bootout returns before the process has ended, and bootstrap fails until then.
         let deadline = Date().addingTimeInterval(30)
         while status.loaded {
-            guard Date() < deadline else { throw Failure(message: "\(label) не останавливается") }
+            guard Date() < deadline else { throw Failure(message: "\(label) does not stop") }
             Thread.sleep(forTimeInterval: 0.2)
         }
     }
@@ -117,6 +117,6 @@ struct LaunchJob: Sendable {
 }
 
 extension LaunchJob {
-    /// Для plist, про который известна только метка.
+    /// For a plist known only by its label.
     init(label: String) { self.init(label: label, command: []) }
 }

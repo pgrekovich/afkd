@@ -2,7 +2,7 @@ import AppKit
 import Carbon
 import SwiftTerm
 
-/// Окно с настоящим терминалом: на вопросы CLI отвечает пользователь, приложение только смотрит.
+/// A window with a real terminal: the user answers the CLI, the app only watches.
 @MainActor
 final class TerminalWindow: NSObject, NSWindowDelegate, LocalProcessTerminalViewDelegate {
     struct Command {
@@ -12,8 +12,8 @@ final class TerminalWindow: NSObject, NSWindowDelegate, LocalProcessTerminalView
         let arguments: [String]
         let environment: [String: String]
         let directory: String
-        /// По экрану видно, что цель достигнута, и процесс можно остановить.
-        /// nil: цель достигнута, когда команда сама завершилась успешно.
+        /// The screen shows that the goal is reached and the process can be stopped.
+        /// nil: the goal is reached when the command exits successfully by itself.
         let isDone: ((String) -> Bool)?
     }
 
@@ -25,8 +25,8 @@ final class TerminalWindow: NSObject, NSWindowDelegate, LocalProcessTerminalView
     private var passed = false
     private var exited = false
     private var closed = false
-    /// Раскладка пользователя, пока вместо неё включена латинская: иначе на вопрос (y/n)
-    /// клавиша y в русской раскладке отвечает «н».
+    /// The user's keyboard layout while a Latin one replaces it: otherwise the y key
+    /// answers a (y/n) question with a letter from another alphabet.
     private var userLayout: TISInputSource?
 
     init(_ command: Command, finish: @escaping (Bool) -> Void) {
@@ -47,7 +47,7 @@ final class TerminalWindow: NSObject, NSWindowDelegate, LocalProcessTerminalView
             hint.topAnchor.constraint(equalTo: content.topAnchor, constant: 12),
             hint.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 12),
             hint.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -12),
-            // Две строки всегда: подсказка меняется, а окно прыгать не должно.
+            // Always two lines: the hint changes, the window must not jump.
             hint.heightAnchor.constraint(equalToConstant: 34),
             terminal.topAnchor.constraint(equalTo: hint.bottomAnchor, constant: 12),
             terminal.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 12),
@@ -64,7 +64,7 @@ final class TerminalWindow: NSObject, NSWindowDelegate, LocalProcessTerminalView
         window.center()
 
         terminal.processDelegate = self
-        // Обработчик зовётся из потока разбора, экран читаем уже на главном.
+        // The handler is called on the parser thread, the screen is read on the main one.
         terminal.setProcessOutputHandler { [weak self] in
             DispatchQueue.main.async { self?.checkScreen() }
         }
@@ -85,16 +85,16 @@ final class TerminalWindow: NSObject, NSWindowDelegate, LocalProcessTerminalView
         }
     }
 
-    /// Текст берётся с экрана, а не из потока: CLI расставляет слова командами курсора.
+    /// Text comes from the screen, not the stream: the CLI places words with cursor commands.
     private func checkScreen() {
         guard !passed, let isDone = command.isDone,
               isDone(String(decoding: terminal.getBufferAsData(), as: UTF8.self)) else { return }
         passed = true
-        hint.stringValue = "Готово. Осталось пару секунд…"
+        hint.stringValue = "Done. Just a couple of seconds…"
         stop()
     }
 
-    /// Просит команду завершиться как по Ctrl-C, через 10 секунд завершает силой.
+    /// Asks the command to stop as Ctrl-C would, kills it after 10 seconds.
     private func stop() {
         let pid = terminal.process.shellPid
         guard !exited, pid > 0 else { return }
@@ -112,8 +112,8 @@ final class TerminalWindow: NSObject, NSWindowDelegate, LocalProcessTerminalView
             window.orderOut(nil)
             complete()
         } else {
-            hint.stringValue = "Не получилось: команда завершилась раньше времени, причина в окне ниже. "
-                + "Закройте окно и попробуйте ещё раз."
+            hint.stringValue = "That didn't work: the command ended too early, the reason is below. "
+                + "Close this window and try again."
         }
     }
 

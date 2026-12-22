@@ -1,7 +1,7 @@
 import Foundation
 import Network
 
-/// Хранит конфиг и приводит к нему launchd. Любое действие это правка конфига и `apply`.
+/// Owns the config and brings launchd in line with it. Every action is a config edit and `apply`.
 @MainActor
 final class Store {
     private(set) var config = Config()
@@ -16,7 +16,7 @@ final class Store {
     private let configURL: URL
     private let prefix: String
     private var environment: [String: String] = [:]
-    /// Папки, где сейчас идёт первый запуск: второй сервер в той же папке нельзя.
+    /// Folders in their first run right now: a folder cannot have two servers.
     private var suspended: Set<Folder.ID> = []
     private var online = true
     private var queue = Task {}
@@ -29,13 +29,13 @@ final class Store {
     init(configURL: URL = Store.defaultConfigURL, prefix: String = "com.pgrekovich.afkd") throws {
         self.configURL = configURL
         self.prefix = prefix
-        // Непрочитанный конфиг нельзя принять за пустой: `apply` снёс бы все серверы.
+        // An unreadable config must not pass for an empty one: `apply` would remove every server.
         if FileManager.default.fileExists(atPath: configURL.path) {
             config = try JSONDecoder().decode(Config.self, from: Data(contentsOf: configURL))
         }
     }
 
-    /// Приводит launchd к конфигу и дальше следит за состоянием.
+    /// Brings launchd in line with the config, then keeps watching.
     func start() {
         network.pathUpdateHandler = { [weak self] path in
             Task { @MainActor in self?.networkChanged(online: path.status == .satisfied) }
@@ -71,23 +71,23 @@ final class Store {
         LaunchJob(label: LaunchJob.label(prefix: prefix, folder: folder)).logURL
     }
 
-    // MARK: Действия
+    // MARK: Actions
 
-    /// Почему папку нельзя добавить, или nil.
+    /// Why the folder cannot be added, or nil.
     func refusal(path: String) -> String? {
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory), isDirectory.boolValue,
               FileManager.default.isReadableFile(atPath: path)
-        else { return "Папка недоступна: \(path)" }
+        else { return "The folder is not accessible: \(path)" }
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         if path == home || home.hasPrefix(path == "/" ? "/" : path + "/") {
-            return "Домашнюю папку целиком добавить нельзя: Claude Code не запоминает для неё доверие. "
-                + "Выберите папку внутри неё."
+            return "The whole home folder can't be added: Claude Code does not remember trust for it. "
+                + "Choose a folder inside it."
         }
         let other = config.folders.first {
             $0.path == path || path.hasPrefix($0.path + "/") || $0.path.hasPrefix(path + "/")
         }
-        return other.map { "Папка пересекается с уже добавленной: \($0.path)" }
+        return other.map { "The folder overlaps one already added: \($0.path)" }
     }
 
     func add(_ folder: Folder) {
@@ -123,13 +123,13 @@ final class Store {
 
     func restart(_ folder: Folder) { apply(restarting: [folder.id]) }
 
-    /// Заново снимает PATH, переписывает все plist и перезапускает все серверы.
+    /// Reads PATH again, rewrites every plist and restarts every server.
     func repairAll() {
         apply(restarting: Set(config.folders.map(\.id)))
         Task { await refreshAgents() }
     }
 
-    /// Останавливает всё и удаляет всё, что приложение создало, кроме самого себя.
+    /// Stops everything and deletes all the app has created, except itself.
     func removeEverything() async {
         config = Config()
         states = [:]
@@ -141,7 +141,7 @@ final class Store {
         onChange()
     }
 
-    /// Освобождает папку для первого запуска в терминале.
+    /// Frees the folder for a first run in the terminal.
     func suspend(_ folder: Folder) async {
         suspended.insert(folder.id)
         apply()
@@ -168,15 +168,15 @@ final class Store {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
             try encoder.encode(config).write(to: configURL, options: .atomic)
-        } catch { onError("Не удалось сохранить настройки: \(error.localizedDescription)") }
+        } catch { onError("Couldn't save settings: \(error.localizedDescription)") }
         apply()
     }
 
-    /// Ждёт, пока выполнятся все поставленные операции.
+    /// Waits for all queued operations.
     func settle() async { await queue.value }
 
-    /// Приводит launchd к конфигу. Операции идут строго по очереди, а нужное состояние
-    /// вычисляется в момент выполнения, поэтому частые нажатия безопасны.
+    /// Brings launchd in line with the config. Operations run strictly in order, and the wanted
+    /// state is computed when one runs, so rapid clicks are safe.
     func apply(restarting: Set<Folder.ID> = []) {
         for id in restarting where states[id] != nil { states[id] = .starting }
         pending += 1
@@ -214,7 +214,7 @@ final class Store {
         }
     }
 
-    /// Что должно работать, и метки, которые трогать нельзя: их CLI сейчас не найден.
+    /// What should run, and labels to leave alone because their CLI is missing right now.
     private func wantedJobs(path: String) -> (jobs: [LaunchJob], untouched: Set<String>) {
         var jobs: [LaunchJob] = []
         var untouched: Set<String> = []
@@ -234,7 +234,11 @@ final class Store {
         return (jobs, untouched)
     }
 
-    // MARK: Наблюдение
+    // MARK: Watching
+
+    /// The interface is English whatever the system language is.
+    private static let englishDate = Date.FormatStyle.dateTime.day().month(.wide).year().hour().minute()
+        .locale(Locale(identifier: "en_GB"))
 
     func refreshStates() async {
         for folder in config.folders {
@@ -250,7 +254,7 @@ final class Store {
                 let link = facts.log.runs.reversed().lazy.compactMap { agent.link(log: $0.output) }.first
                 return (FolderState(facts, agent: agent), link)
             }.value
-            // Пока спрашивали launchd, папку могли убрать, выключить или перезапустить.
+            // The folder may have been removed, turned off or restarted while launchd was asked.
             guard pending == 0, config.folders.contains(folder) else { return }
             links[folder.id] = link ?? links[folder.id]
             transition(folder, to: state)
@@ -264,7 +268,7 @@ final class Store {
         onChange()
         if old == .missing || (state == .missing && old != nil) { apply() }
         if case .failing(let line) = state {
-            if case .failing = old {} else { notify("\(folder.name): сервер сбоит", line ?? "Откройте меню afkd") }
+            if case .failing = old {} else { notify("\(folder.name): server is failing", line ?? "Open the afkd menu") }
         }
         if old == .working { Task { await refreshAgents() } }
     }
@@ -274,7 +278,7 @@ final class Store {
         self.online = online
         guard returned else { return }
         Task {
-            // Живой сервер переподключается сам, его сессии рвать нельзя.
+            // A live server reconnects by itself, its sessions must not be cut.
             await refreshStates()
             restartBroken { _ in true }
         }
@@ -316,7 +320,7 @@ final class Store {
         switch (old, new) {
         case (.needed, .needed): break
         case (_, .needed(let reason)):
-            if hasEnabled { notify("\(agent.name): нужен вход", "Причина: \(reason)") }
+            if hasEnabled { notify("\(agent.name): sign-in needed", "Reason: \(reason)") }
         case (.needed, .ok):
             Task {
                 await refreshStates()
@@ -328,8 +332,8 @@ final class Store {
             let key = "expiryNotified.\(agent.id)"
             guard UserDefaults.standard.object(forKey: key) as? Date != expires else { return }
             UserDefaults.standard.set(expires, forKey: key)
-            notify("\(agent.name): скоро понадобится войти заново",
-                   "Вход действует до \(expires.formatted(date: .long, time: .shortened))")
+            notify("\(agent.name): sign-in expires soon",
+                   "You are signed in until \(expires.formatted(Self.englishDate))")
         }
     }
 
@@ -342,9 +346,9 @@ final class Store {
         }
     }
 
-    // MARK: Диагностика
+    // MARK: Diagnostics
 
-    /// Текст для отправки тому, кто будет чинить. Почты и организации в нём нет.
+    /// Text to send to whoever will fix it. Contains no email or organization.
     func diagnostics() async -> String {
         await refreshStates()
         await refreshAgents()
@@ -353,25 +357,25 @@ final class Store {
         let system = ProcessInfo.processInfo.operatingSystemVersion
         var lines = [
             "afkd \(version), macOS \(system.majorVersion).\(system.minorVersion).\(system.patchVersion)",
-            "Сеть: \(online ? "есть" : "нет"). Не давать спать: \(config.keepAwake ? "да" : "нет")",
+            "Network: \(online ? "up" : "down"). Keep awake: \(config.keepAwake ? "yes" : "no")",
         ]
         for agent in Agents.all {
             guard let executable = executable(agent) else {
-                lines.append("\(agent.name): не найден")
+                lines.append("\(agent.name): not found")
                 continue
             }
             let output = await Task.detached {
                 Shell.run(executable, agent.versionArguments, environment: environment).output
             }.value
             lines.append("\(agent.name): \(output.trimmingCharacters(in: .whitespacesAndNewlines)), \(executable)")
-            lines.append("Вход: \((logins[agent.id] ?? .unknown).summary)")
+            lines.append("Sign-in: \((logins[agent.id] ?? .unknown).summary)")
         }
         lines.append("PATH: \(environment["PATH"] ?? "?")")
         for folder in config.folders {
             let state = state(of: folder)
             lines.append("\n## \(folder.path)")
-            lines.append("Состояние: \(state.title)" + (state.explanation.map { ". \($0)" } ?? ""))
-            lines.append("Настройки: \(agent(of: folder)?.serverArguments(folder.settings).joined(separator: " ") ?? "?")")
+            lines.append("State: \(state.title)" + (state.explanation.map { ". \($0)" } ?? ""))
+            lines.append("Arguments: \(agent(of: folder)?.serverArguments(folder.settings).joined(separator: " ") ?? "?")")
             lines += RunLog.tail(of: logURL(of: folder)).split(separator: "\n").suffix(30).map(String.init)
         }
         return lines.joined(separator: "\n")

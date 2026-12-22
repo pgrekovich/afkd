@@ -1,8 +1,8 @@
 import AppKit
 
-/// Приложение без значка в доке не получает фокус по `activate`: окно видно, а клавиши уходят
-/// в прежнюю программу. Поэтому, пока открыто хоть одно окно, оно становится обычным.
-/// Вызывать `enter` надо прямо в обработчике щелчка: через секунду система фокус уже не отдаст.
+/// An app without a Dock icon gets no focus from `activate`: the window shows, but keys go
+/// to the previous app. So while any window is open, this becomes a regular app.
+/// Call `enter` right in the click handler: a second later the system no longer gives focus.
 @MainActor
 enum Foreground {
     private static var windows = 0
@@ -11,7 +11,7 @@ enum Foreground {
         windows += 1
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
-        // Смена режима доходит до системы не сразу, и первую активацию она может отклонить.
+        // The mode change takes a moment to register, and the first activation may be refused.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
             if windows > 0, !NSApp.isActive { NSApp.activate(ignoringOtherApps: true) }
         }

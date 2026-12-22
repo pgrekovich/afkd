@@ -19,10 +19,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = Self.mainMenu()
         do { store = try Store() } catch {
-            alert("Не удалось прочитать настройки", "\(Store.defaultConfigURL.path)\n\n\(error.localizedDescription)")
+            alert("Couldn't Read Settings", "\(Store.defaultConfigURL.path)\n\n\(error.localizedDescription)")
             return NSApp.terminate(nil)
         }
-        store.onError = { [weak self] in self?.alert("Что-то пошло не так", $0) }
+        store.onError = { [weak self] in self?.alert("Something Went Wrong", $0) }
         store.notify = { title, text in
             let content = UNMutableNotificationContent()
             content.title = title
@@ -35,36 +35,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.start()
     }
 
-    /// Папку можно бросить и на значок приложения в Finder.
+    /// A folder can also be dropped on the app icon in Finder.
     func application(_ application: NSApplication, open urls: [URL]) { add(urls) }
 
-    // MARK: Папки
+    // MARK: Folders
 
     func chooseFolder() {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
-        panel.prompt = "Добавить"
-        panel.message = "Любой, кто вошёл в ваш аккаунт Claude, сможет с телефона запускать команды в этой папке."
+        panel.prompt = "Add"
+        panel.message = "Anyone signed in to your Claude account will be able to run commands in this folder from a phone."
         if let url = Foreground.run({ panel.runModal() == .OK ? panel.url : nil }) { add([url]) }
     }
 
     func add(_ urls: [URL]) {
         guard let agent = Agents.folder.first(where: { store.executable($0) != nil }) else {
-            return alert("Claude Code не найден", "Установите его или укажите путь в меню «Ещё».")
+            return alert("Claude Code Not Found", "Install it, or set its path in the More menu.")
         }
         for url in urls {
-            // Настоящий путь с диска: CLI запоминает доверие именно по нему.
+            // The real path on disk: the CLI remembers trust by it.
             let path = (try? url.resourceValues(forKeys: [.canonicalPathKey]).canonicalPath) ?? url.path
             if let reason = store.refusal(path: path) {
-                alert("Папку нельзя добавить", reason)
+                alert("Can't Add This Folder", reason)
             } else {
                 firstRun(Folder(path: path, agent: agent.id))
             }
         }
     }
 
-    /// Показывает CLI в терминале, а когда сервер вышел на связь, отдаёт папку launchd.
+    /// Shows the CLI in a terminal and hands the folder to launchd once the server is connected.
     func firstRun(_ folder: Folder) {
         guard terminals[folder.id] == nil, let agent = store.agent(of: folder),
               let executable = store.executable(agent) else { return }
@@ -75,7 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let environment = await store.loginEnvironment()
             guard terminals[folder.id] == nil else { return }
             let command = TerminalWindow.Command(
-                title: "Первый запуск: \(folder.name)", hint: agent.firstRunHint,
+                title: "First Run: \(folder.name)", hint: agent.firstRunHint,
                 executable: executable, arguments: agent.serverArguments(folder.settings),
                 environment: environment, directory: folder.path, isDone: agent.isServing)
             terminals[folder.id] = TerminalWindow(command) { [weak self] passed in
@@ -90,8 +90,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// С первой папкой появляется смысл следить за состоянием и предупреждать.
-    /// Система спрашивает только один раз, повторный вызов безвреден.
+    /// With the first folder there is something to watch and warn about.
+    /// The system asks only once, calling this again is harmless.
     private func requestNotifications() {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
@@ -102,7 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func editSettings(_ folder: Folder) {
-        PanelWindow.show(title: "Настройки: \(folder.name)") { close in
+        PanelWindow.show(title: "Settings: \(folder.name)") { close in
             FolderSettingsView(folder: folder, save: { [weak self] settings in
                 var folder = folder
                 folder.settings = settings
@@ -124,7 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let environment = await store.loginEnvironment()
             guard terminals[agent.id] == nil else { return }
             let command = TerminalWindow.Command(
-                title: "Вход: \(agent.name)", hint: agent.loginHint,
+                title: "Sign In: \(agent.name)", hint: agent.loginHint,
                 executable: executable, arguments: agent.loginArguments, environment: environment,
                 directory: FileManager.default.homeDirectoryForCurrentUser.path, isDone: nil)
             terminals[agent.id] = TerminalWindow(command) { [weak self] _ in
@@ -134,7 +134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    // MARK: Обслуживание
+    // MARK: Maintenance
 
     func copyDiagnostics() {
         Foreground.enter()
@@ -143,30 +143,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let text = await store.diagnostics()
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)
-            alert("Диагностика скопирована", "Вставьте её в сообщение тому, кто помогает с afkd.")
+            alert("Diagnostics Copied", "Paste them into a message to whoever helps you with afkd.")
         }
     }
 
     func chooseExecutable(_ agent: any Agent) {
         let panel = NSOpenPanel()
-        panel.message = "Где лежит команда \(agent.name)?"
+        panel.message = "Where is the \(agent.name) command?"
         panel.showsHiddenFiles = true
         panel.resolvesAliases = false
         guard let url = Foreground.run({ panel.runModal() == .OK ? panel.url : nil }) else { return }
         guard FileManager.default.isExecutableFile(atPath: url.path) else {
-            return alert("Это не команда", url.path)
+            return alert("Not a Command", url.path)
         }
         store.setExecutable(url.path, agent: agent)
     }
 
     func removeEverything() {
         let question = NSAlert()
-        question.messageText = "Убрать всё?"
-        question.informativeText = "Все серверы остановятся, список папок, логи и автозапуск удалятся. "
-            + "Сами папки и сессии останутся. После этого приложение можно выбросить в корзину."
+        question.messageText = "Remove Everything?"
+        question.informativeText = "All servers will stop. The folder list, logs and login item will be deleted. "
+            + "Your folders and sessions stay. After that you can move the app to the Trash."
         question.alertStyle = .warning
-        question.addButton(withTitle: "Убрать всё").hasDestructiveAction = true
-        question.addButton(withTitle: "Отмена")
+        question.addButton(withTitle: "Remove Everything").hasDestructiveAction = true
+        question.addButton(withTitle: "Cancel")
         guard Foreground.run({ question.runModal() }) == .alertFirstButtonReturn else { return }
         Task {
             await store.removeEverything()
@@ -180,7 +180,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func toggleLaunchAtLogin() {
         do {
             if launchesAtLogin { try SMAppService.mainApp.unregister() } else { try SMAppService.mainApp.register() }
-        } catch { alert("Не удалось изменить автозапуск", error.localizedDescription) }
+        } catch { alert("Couldn't Change the Login Item", error.localizedDescription) }
     }
 
     func alert(_ title: String, _ text: String) {
@@ -190,17 +190,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Foreground.run { _ = alert.runModal() }
     }
 
-    /// Нужно ради Cmd+C, Cmd+V и Cmd+W в окнах: без главного меню они не работают.
+    /// Needed for Cmd+C, Cmd+V and Cmd+W in windows: without a main menu they do nothing.
     private static func mainMenu() -> NSMenu {
         let main = NSMenu()
         let app = NSMenu()
-        app.addItem(withTitle: "Закрыть окно", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        app.addItem(withTitle: "Выйти", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        let edit = NSMenu(title: "Правка")
-        edit.addItem(withTitle: "Вырезать", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        edit.addItem(withTitle: "Скопировать", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        edit.addItem(withTitle: "Вставить", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        edit.addItem(withTitle: "Выбрать всё", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        app.addItem(withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        app.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         for submenu in [app, edit] {
             let item = NSMenuItem()
             item.submenu = submenu

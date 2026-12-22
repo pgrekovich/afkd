@@ -4,7 +4,7 @@ enum FolderState: Equatable, Sendable {
     case working
     case starting
     case offline
-    /// Процесс жив, но его вывод не узнан: возможно, сменился формат лога.
+    /// The process is alive but its output is unknown: the log format may have changed.
     case unconfirmed(String?)
     case off
     case missing
@@ -49,7 +49,7 @@ enum FolderState: Equatable, Sendable {
         }
     }
 
-    /// Насколько плохо: значок в строке меню показывает худшее.
+    /// How bad it is: the menu bar icon shows the worst one.
     enum Severity: Int, Comparable {
         case off, good, waiting, attention, bad
         static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
@@ -67,32 +67,32 @@ enum FolderState: Equatable, Sendable {
 
     var title: String {
         switch self {
-        case .working: "работает"
-        case .starting: "запускается"
-        case .offline: "нет сети"
-        case .unconfirmed: "работает, но не подтверждено"
-        case .off: "выключена"
-        case .missing: "папка не найдена"
-        case .needsConfirmation: "нужно подтверждение"
-        case .occupied: "папка занята"
-        case .failing: "сбоит"
-        case .stopped: "остановлена"
-        case .needsLogin: "нужен вход"
+        case .working: "running"
+        case .starting: "starting"
+        case .offline: "offline"
+        case .unconfirmed: "running, not confirmed"
+        case .off: "off"
+        case .missing: "folder not found"
+        case .needsConfirmation: "needs your answer"
+        case .occupied: "folder in use"
+        case .failing: "failing"
+        case .stopped: "stopped"
+        case .needsLogin: "sign-in needed"
         }
     }
 
-    /// Причина человеческими словами.
+    /// The reason in plain words.
     var explanation: String? {
         switch self {
         case .working, .starting, .off: nil
-        case .offline: "Сервер вернётся сам, когда появится сеть"
-        case .unconfirmed(let line): line.map { "Последнее в логе: \($0)" } ?? "Сервер молчит"
-        case .missing: "Папку переместили, или её диск не подключён"
-        case .needsConfirmation: "Нужно один раз ответить на вопрос про эту папку"
-        case .occupied: "В ней уже работает другой сервер, например в терминале. Остановите его"
-        case .failing(let line): line ?? "Сервер завершается сразу после запуска"
-        case .stopped: "Сервер выгружен из системы"
-        case .needsLogin(let reason): "Причина: \(reason)"
+        case .offline: "The server will be back when the network is"
+        case .unconfirmed(let line): line.map { "Last log line: \($0)" } ?? "The server is silent"
+        case .missing: "The folder was moved, or its disk is not connected"
+        case .needsConfirmation: "Claude Code has a one-time question about this folder"
+        case .occupied: "Another server already runs here, perhaps in a terminal. Stop it first"
+        case .failing(let line): line ?? "The server exits right after it starts"
+        case .stopped: "The server is not loaded"
+        case .needsLogin(let reason): "Reason: \(reason)"
         }
     }
 

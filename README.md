@@ -26,8 +26,7 @@ whether they work. The name is AFK plus the `d` of a Unix daemon.
 
 ## Requirements
 
-Claude Code installed and signed in with a claude.ai subscription. The interface is in Russian
-for now.
+Claude Code installed and signed in with a claude.ai subscription.
 
 ## Build
 
@@ -38,7 +37,7 @@ scripts/build-app.sh
 ditto build/afkd.app /Applications/afkd.app
 ```
 
-To remove it, choose "Убрать всё" (Remove everything) in the "Ещё" (More) menu: it stops the
+To remove it, choose More > Remove Everything in the menu: it stops the
 servers and deletes their LaunchAgents, logs and settings. Then trash the app.
 
 ## How it works

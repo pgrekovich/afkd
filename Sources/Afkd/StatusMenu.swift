@@ -1,6 +1,6 @@
 import AppKit
 
-/// Значок в строке меню и само меню. Меню собирается заново при каждом открытии.
+/// The menu bar icon and its menu. The menu is rebuilt each time it opens.
 @MainActor
 final class StatusMenu: NSObject, NSMenuDelegate, NSWindowDelegate {
     private let store: Store
@@ -15,7 +15,7 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSWindowDelegate {
         menu.delegate = self
         menu.autoenablesItems = false
         item.menu = menu
-        // Папку можно бросить прямо на значок: окно значка передаёт перетаскивание делегату.
+        // A folder can be dropped on the icon: its window passes drags to the delegate.
         item.button?.window?.registerForDraggedTypes([.fileURL])
         item.button?.window?.delegate = self
         store.onChange = { [weak self] in self?.updateIcon() }
@@ -24,11 +24,11 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSWindowDelegate {
 
     private func updateIcon() {
         let (image, text): (NSImage?, String) = switch store.worst {
-        case .off: (Glyph.image(onAir: false), "нет включённых папок")
-        case .good: (Glyph.image(onAir: true), "всё работает")
-        case .waiting: (Glyph.image(onAir: true), "запускается")
-        case .attention: (Self.warning(.systemYellow), "нужно внимание")
-        case .bad: (Self.warning(.systemRed), "есть поломка")
+        case .off: (Glyph.image(onAir: false), "no folders on")
+        case .good: (Glyph.image(onAir: true), "all running")
+        case .waiting: (Glyph.image(onAir: true), "starting")
+        case .attention: (Self.warning(.systemYellow), "needs attention")
+        case .bad: (Self.warning(.systemRed), "something is broken")
         }
         image?.accessibilityDescription = "afkd: \(text)"
         item.button?.image = image
@@ -41,18 +41,18 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSWindowDelegate {
             .withSymbolConfiguration(.init(paletteColors: [color]))
     }
 
-    // MARK: Меню
+    // MARK: Menu
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         for folder in store.config.folders { menu.addItem(folderItem(folder)) }
         if !store.config.folders.isEmpty { menu.addItem(.separator()) }
 
-        menu.addItem(ActionItem("Добавить папку…") { [app] in app.chooseFolder() })
-        menu.addItem(ActionItem("Не давать маку спать", checked: store.config.keepAwake) { [store] in
+        menu.addItem(ActionItem("Add Folder…") { [app] in app.chooseFolder() })
+        menu.addItem(ActionItem("Keep Mac Awake", checked: store.config.keepAwake) { [store] in
             store.setKeepAwake(!store.config.keepAwake)
         })
-        menu.addItem(ActionItem("Запускать при входе", checked: app.launchesAtLogin) { [app] in app.toggleLaunchAtLogin() })
+        menu.addItem(ActionItem("Launch at Login", checked: app.launchesAtLogin) { [app] in app.toggleLaunchAtLogin() })
         menu.addItem(.separator())
 
         for agent in Agents.all { addAgent(agent, to: menu) }
@@ -60,10 +60,10 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSWindowDelegate {
 
         if !store.config.folders.isEmpty {
             let on = store.hasEnabled
-            menu.addItem(ActionItem(on ? "Остановить всё" : "Включить всё") { [store] in store.setAllEnabled(!on) })
+            menu.addItem(ActionItem(on ? "Stop All" : "Start All") { [store] in store.setAllEnabled(!on) })
         }
-        menu.addItem(submenu("Ещё", maintenanceItems()))
-        menu.addItem(ActionItem("Выйти (серверы продолжат работать)") { NSApp.terminate(nil) })
+        menu.addItem(submenu("More", maintenanceItems()))
+        menu.addItem(ActionItem("Quit (Servers Keep Running)") { NSApp.terminate(nil) })
     }
 
     private func folderItem(_ folder: Folder) -> NSMenuItem {
@@ -71,32 +71,32 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSWindowDelegate {
         var items = [note((folder.path as NSString).abbreviatingWithTildeInPath)]
         if let explanation = state.explanation { items.append(note(explanation)) }
         switch state.fix {
-        case .firstRun: items.append(ActionItem("Пройти первый запуск…") { [app] in app.firstRun(folder) })
+        case .firstRun: items.append(ActionItem("Answer the Question…") { [app] in app.firstRun(folder) })
         case .login:
-            if let agent = store.agent(of: folder) { items.append(ActionItem("Войти…") { [app] in app.logIn(agent) }) }
+            if let agent = store.agent(of: folder) { items.append(ActionItem("Sign In…") { [app] in app.logIn(agent) }) }
         case .restart, nil: break
         }
-        if folder.enabled { items.append(ActionItem("Перезапустить") { [store] in store.restart(folder) }) }
+        if folder.enabled { items.append(ActionItem("Restart") { [store] in store.restart(folder) }) }
         items.append(.separator())
         let link = store.links[folder.id]
-        items.append(ActionItem("Открыть в браузере", enabled: link != nil) { link.map { _ = NSWorkspace.shared.open($0) } })
-        items.append(ActionItem("Показать QR для телефона", enabled: link != nil) { [app] in app.showQR(folder) })
+        items.append(ActionItem("Open in Browser", enabled: link != nil) { link.map { _ = NSWorkspace.shared.open($0) } })
+        items.append(ActionItem("Show QR Code for Phone", enabled: link != nil) { [app] in app.showQR(folder) })
         items.append(.separator())
-        items.append(ActionItem("Показать в Finder", enabled: state != .missing) {
+        items.append(ActionItem("Show in Finder", enabled: state != .missing) {
             NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: folder.path)])
         })
         let log = store.logURL(of: folder)
-        items.append(ActionItem("Показать лог", enabled: FileManager.default.fileExists(atPath: log.path)) {
+        items.append(ActionItem("Show Log", enabled: FileManager.default.fileExists(atPath: log.path)) {
             NSWorkspace.shared.open(log)
         })
-        items.append(ActionItem("Настройки папки…") { [app] in app.editSettings(folder) })
+        items.append(ActionItem("Folder Settings…") { [app] in app.editSettings(folder) })
         items.append(.separator())
-        items.append(ActionItem(folder.enabled ? "Выключить" : "Включить") { [store] in
+        items.append(ActionItem(folder.enabled ? "Turn Off" : "Turn On") { [store] in
             var folder = folder
             folder.enabled.toggle()
             store.update(folder)
         })
-        items.append(ActionItem("Убрать") { [store] in store.remove(folder) })
+        items.append(ActionItem("Remove") { [store] in store.remove(folder) })
 
         let title = state == .working ? folder.name : "\(folder.name): \(state.title)"
         let item = submenu(title, items)
@@ -106,17 +106,17 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSWindowDelegate {
 
     private func addAgent(_ agent: any Agent, to menu: NSMenu) {
         guard store.executable(agent) != nil else {
-            // Машинный агент без CLI в меню не показывается, без папочного утилита бесполезна.
+            // A machine agent without its CLI is hidden; without the folder agent the app is useless.
             if agent is any FolderAgent {
-                menu.addItem(ActionItem("\(agent.name) не найден. Указать путь…") { [app] in app.chooseExecutable(agent) })
+                menu.addItem(ActionItem("\(agent.name) Not Found. Set Path…") { [app] in app.chooseExecutable(agent) })
             }
             return
         }
         let login = store.logins[agent.id] ?? .unknown
         if case .needed(let reason) = login {
-            menu.addItem(ActionItem("Войти в \(agent.name)… (\(reason))") { [app] in app.logIn(agent) })
+            menu.addItem(ActionItem("Sign In to \(agent.name)… (\(reason))") { [app] in app.logIn(agent) })
         } else {
-            menu.addItem(note("Вход: \(login.summary)"))
+            menu.addItem(note("Sign-in: \(login.summary)"))
         }
         if let agent = agent as? any MachineAgent {
             let on = store.runningMachineAgents.contains(agent.id)
@@ -127,12 +127,12 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSWindowDelegate {
     }
 
     private func maintenanceItems() -> [NSMenuItem] {
-        [ActionItem("Скопировать диагностику") { [app] in app.copyDiagnostics() },
-         ActionItem("Починить всё") { [store] in store.repairAll() }]
+        [ActionItem("Copy Diagnostics") { [app] in app.copyDiagnostics() },
+         ActionItem("Repair All") { [store] in store.repairAll() }]
             + Agents.all.map { agent in
-                ActionItem("Путь к \(agent.name)…") { [app] in app.chooseExecutable(agent) }
+                ActionItem("\(agent.name) Path…") { [app] in app.chooseExecutable(agent) }
             }
-            + [.separator(), ActionItem("Убрать всё…") { [app] in app.removeEverything() }]
+            + [.separator(), ActionItem("Remove Everything…") { [app] in app.removeEverything() }]
     }
 
     private func submenu(_ title: String, _ items: [NSMenuItem]) -> NSMenuItem {
@@ -144,7 +144,7 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSWindowDelegate {
         return item
     }
 
-    /// Неактивная строка. Длинная обрезается, целиком видна в подсказке.
+    /// A disabled line. Long ones are cut, the tooltip shows the full text.
     private func note(_ text: String) -> NSMenuItem {
         let item = NSMenuItem(title: text.count > 80 ? text.prefix(79) + "…" : text, action: nil, keyEquivalent: "")
         item.isEnabled = false
@@ -170,7 +170,7 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSWindowDelegate {
         }
     }
 
-    // MARK: Перетаскивание
+    // MARK: Drag and drop
 
     @objc func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
         folders(sender).isEmpty ? [] : .copy
@@ -178,7 +178,7 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSWindowDelegate {
 
     @objc func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
         let urls = folders(sender)
-        // Окно откроется после того, как перетаскивание закончится.
+        // The window opens after the drag has ended.
         DispatchQueue.main.async { [app] in app.add(urls) }
         return !urls.isEmpty
     }
@@ -200,7 +200,7 @@ private final class ActionItem: NSMenuItem {
         isEnabled = enabled
     }
 
-    required init(coder: NSCoder) { fatalError("не используется") }
+    required init(coder: NSCoder) { fatalError("not used") }
 
     @objc private func perform() { handler() }
 }

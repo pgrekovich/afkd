@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Afkd
 
-/// Настоящий launchd с подставным `claude`. Свой префикс меток: серверы пользователя не задеваются.
+/// Real launchd with a fake `claude`. Its own label prefix keeps the user's servers untouched.
 @MainActor
 @Suite(.serialized) final class LaunchdTests {
     let root: URL
@@ -13,7 +13,7 @@ import Testing
         let temporary = FileManager.default.temporaryDirectory.appending(path: "afkd-tests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
         root = temporary.resolvingSymlinksInPath()
-        // Поведение задаёт файл mode в папке сервера.
+        // The mode file in the server's folder sets the behavior.
         let fake = root.appending(path: "claude")
         try """
         #!/bin/sh
@@ -51,7 +51,7 @@ import Testing
             if store.state(of: folder) == expected { return true }
             try? await Task.sleep(for: .milliseconds(200))
         }
-        Issue.record("ждали \(expected), получили \(store.state(of: folder))")
+        Issue.record("expected \(expected), got \(store.state(of: folder))")
         return false
     }
 
@@ -75,7 +75,7 @@ import Testing
         #expect(store.links[folder.id]?.absoluteString == "https://claude.ai/code?environment=env_1")
         let first = job(folder).status.pid
 
-        // Повторное приведение ничего не перезапускает, а перезапуск меняет процесс.
+        // Applying again restarts nothing, a restart changes the process.
         store.apply()
         await store.settle()
         #expect(job(folder).status.pid == first)
@@ -147,7 +147,7 @@ import Testing
         let auth = root.appending(path: "auth.json")
         try #"{"loggedIn": false}"#.write(to: auth, atomically: true, encoding: .utf8)
         await store.refreshAgents()
-        #expect(await wait(folder, .needsLogin("вход не выполнен")))
+        #expect(await wait(folder, .needsLogin("not signed in")))
         try #"{"loggedIn": true, "authMethod": "claude.ai"}"#.write(to: auth, atomically: true, encoding: .utf8)
         await store.refreshAgents()
         #expect(await wait(folder, .working))
@@ -160,7 +160,7 @@ import Testing
         await store.settle()
         #expect(store.refusal(path: NSHomeDirectory()) != nil)
         #expect(store.refusal(path: "/Users") != nil)
-        #expect(store.refusal(path: root.path) != nil, "содержит добавленную")
+        #expect(store.refusal(path: root.path) != nil, "contains an added folder")
         #expect(store.refusal(path: root.path + "/nothing") != nil)
         _ = try self.folder("a/inner")
         #expect(store.refusal(path: folder.path + "/inner") != nil)

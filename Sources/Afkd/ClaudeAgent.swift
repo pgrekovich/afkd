@@ -7,20 +7,20 @@ struct ClaudeAgent: FolderAgent {
     let versionArguments = ["--version"]
 
     let loginArguments = ["auth", "login"]
-    let loginHint = "Откроется браузер: войдите в свой аккаунт Claude. Окно закроется само."
+    let loginHint = "Your browser will open: sign in to your Claude account. This window closes by itself."
 
-    let firstRunHint = "Claude Code спросит, доверяете ли вы этой папке. Если да, нажмите стрелку вниз, "
-        + "чтобы выбрать «Yes, I trust this folder», и Enter. Если спросит «Enable Remote Control?», "
-        + "ответьте y. Дальше всё произойдёт само."
+    let firstRunHint = "Claude Code will ask whether you trust this folder. If you do, press the down arrow "
+        + "to select \u{201C}Yes, I trust this folder\u{201D}, then Return. If it asks \u{201C}Enable Remote Control?\u{201D}, "
+        + "answer y. The rest happens by itself."
 
-    /// Менять эти флаги между запусками можно, сервер вернётся к прежним сессиям.
-    /// С `--no-create-session-in-dir` он себя не узнаёт и отвечает «already served».
+    /// These flags may change between runs: the server still returns to its session.
+    /// With `--no-create-session-in-dir` it does not recognize itself and says "already served".
     func serverArguments(_ settings: FolderSettings) -> [String] {
         var arguments = ["remote-control"]
         if !settings.name.isEmpty {
             arguments += ["--name", settings.name, "--remote-control-session-name-prefix", settings.name]
         }
-        // Без флага CLI при первом запуске в git-папке спросил бы режим сам.
+        // Without the flag the CLI asks for the mode on the first run in a git folder.
         arguments += ["--spawn", settings.separateWorktrees ? "worktree" : "same-dir"]
         if settings.permissions != .standard {
             arguments += ["--permission-mode", settings.permissions.rawValue]
@@ -28,13 +28,13 @@ struct ClaudeAgent: FolderAgent {
         return arguments
     }
 
-    /// В терминале CLI не пишет `Ready`: вместо него строка `·✔︎· Connected · <папка>`.
+    /// In a terminal the CLI prints `·✔︎· Connected · <folder>` instead of `Ready`.
     func isServing(screen: String) -> Bool {
         screen.contains("Connected ·")
     }
 
-    /// Строки вида `[2026-12-22T09:36:02.199Z] Ready`. Если сервер вернулся к прежней
-    /// сессии, вместо `Ready` он пишет `Connected · <ссылка на сессию>`.
+    /// Lines look like `[2026-12-22T09:36:02.199Z] Ready`. When the server returns to an earlier
+    /// session, it prints `Connected · <session link>` instead of `Ready`.
     func phase(log: String) -> ServerPhase {
         let ready = log.split(whereSeparator: \.isNewline).contains {
             $0.contains(#/^(\[[^\]]*\] )?(Ready|Connected ·)/#)
@@ -61,16 +61,16 @@ struct ClaudeAgent: FolderAgent {
             let subscriptionType: String?
             let loginExpiresAt: String?
         }
-        // stderr подмешан в вывод, поэтому берём только сам объект.
+        // stderr is mixed into the output, so take only the object itself.
         guard let start = json.firstIndex(of: "{"), let end = json.lastIndex(of: "}"), start < end,
               let status = try? JSONDecoder().decode(Status.self, from: Data(json[start...end].utf8))
         else { return .unknown }
-        guard status.loggedIn else { return .needed("вход не выполнен") }
-        guard status.authMethod == "claude.ai" else { return .needed("нужен вход через claude.ai") }
+        guard status.loggedIn else { return .needed("not signed in") }
+        guard status.authMethod == "claude.ai" else { return .needed("a claude.ai sign-in is required") }
         let expires = status.loginExpiresAt.flatMap {
             try? Date($0, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: $0.contains(".")))
         }
-        if let expires, expires <= now { return .needed("срок входа истёк") }
+        if let expires, expires <= now { return .needed("the sign-in has expired") }
         return .ok(plan: status.subscriptionType?.capitalized ?? "claude.ai", expires: expires)
     }
 }
