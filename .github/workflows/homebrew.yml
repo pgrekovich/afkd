@@ -59,6 +59,8 @@ jobs:
           scripts/cask.sh "$version" "afkd-$version.dmg" > tap/Casks/afkd.rb
           ruby -c tap/Casks/afkd.rb
           cd tap
+          # Shows a token without write access even when there is nothing to publish.
+          git push --dry-run
           git add Casks/afkd.rb
           git diff --cached --quiet && { echo "Already at $version"; exit 0; }
           git config user.name "github-actions[bot]"
