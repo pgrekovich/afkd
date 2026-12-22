@@ -27,4 +27,4 @@ jobs:
       - name: Build the app bundle
         run: |
           scripts/build-app.sh
-          codesign --verify --deep --strict build/rc-tray.app
+          codesign --verify --deep --strict build/afkd.app

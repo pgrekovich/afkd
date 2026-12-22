@@ -30,13 +30,13 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSWindowDelegate {
         case .attention: ("exclamationmark.triangle.fill", .systemYellow, "нужно внимание")
         case .bad: ("exclamationmark.triangle.fill", .systemRed, "есть поломка")
         }
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "rc-tray: \(text)")
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "afkd: \(text)")
         item.button?.image = color.map {
             image?.withSymbolConfiguration(.init(paletteColors: [$0])) ?? NSImage()
         } ?? image
         item.button?.image?.isTemplate = color == nil
         item.button?.appearsDisabled = store.worst == .waiting
-        item.button?.toolTip = "rc-tray: \(text)"
+        item.button?.toolTip = "afkd: \(text)"
     }
 
     // MARK: Меню

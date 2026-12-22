@@ -2,20 +2,20 @@
 import PackageDescription
 
 let package = Package(
-    name: "rc-tray",
+    name: "afkd",
     platforms: [.macOS(.v14)],
     dependencies: [
         .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", from: "1.99.6"),
     ],
     targets: [
         .executableTarget(
-            name: "RcTray",
+            name: "Afkd",
             dependencies: ["SwiftTerm"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .testTarget(
-            name: "RcTrayTests",
-            dependencies: ["RcTray"],
+            name: "AfkdTests",
+            dependencies: ["Afkd"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
     ]

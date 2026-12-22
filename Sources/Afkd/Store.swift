@@ -24,9 +24,9 @@ final class Store {
     private let network = NWPathMonitor()
 
     nonisolated static let defaultConfigURL = FileManager.default.homeDirectoryForCurrentUser
-        .appending(path: "Library/Application Support/rc-tray/config.json")
+        .appending(path: "Library/Application Support/afkd/config.json")
 
-    init(configURL: URL = Store.defaultConfigURL, prefix: String = "dev.rc-tray") throws {
+    init(configURL: URL = Store.defaultConfigURL, prefix: String = "com.pgrekovich.afkd") throws {
         self.configURL = configURL
         self.prefix = prefix
         // Непрочитанный конфиг нельзя принять за пустой: `apply` снёс бы все серверы.
@@ -264,7 +264,7 @@ final class Store {
         onChange()
         if old == .missing || (state == .missing && old != nil) { apply() }
         if case .failing(let line) = state {
-            if case .failing = old {} else { notify("\(folder.name): сервер сбоит", line ?? "Откройте меню rc-tray") }
+            if case .failing = old {} else { notify("\(folder.name): сервер сбоит", line ?? "Откройте меню afkd") }
         }
         if old == .working { Task { await refreshAgents() } }
     }
@@ -352,7 +352,7 @@ final class Store {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         let system = ProcessInfo.processInfo.operatingSystemVersion
         var lines = [
-            "rc-tray \(version), macOS \(system.majorVersion).\(system.minorVersion).\(system.patchVersion)",
+            "afkd \(version), macOS \(system.majorVersion).\(system.minorVersion).\(system.patchVersion)",
             "Сеть: \(online ? "есть" : "нет"). Не давать спать: \(config.keepAwake ? "да" : "нет")",
         ]
         for agent in Agents.all {

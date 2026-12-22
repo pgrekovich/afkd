@@ -1,16 +1,16 @@
 import Foundation
 import Testing
-@testable import RcTray
+@testable import Afkd
 
 /// Настоящий launchd с подставным `claude`. Свой префикс меток: серверы пользователя не задеваются.
 @MainActor
 @Suite(.serialized) final class LaunchdTests {
     let root: URL
-    let prefix = "dev.rc-tray-test-\(UUID().uuidString.prefix(8).lowercased())"
+    let prefix = "com.pgrekovich.afkd-test-\(UUID().uuidString.prefix(8).lowercased())"
     let store: Store
 
     init() throws {
-        let temporary = FileManager.default.temporaryDirectory.appending(path: "rc-tray-tests-\(UUID().uuidString)")
+        let temporary = FileManager.default.temporaryDirectory.appending(path: "afkd-tests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
         root = temporary.resolvingSymlinksInPath()
         // Поведение задаёт файл mode в папке сервера.

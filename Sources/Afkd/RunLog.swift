@@ -8,8 +8,8 @@ struct RunLog: Equatable, Sendable {
         let output: String
     }
 
-    static let startMark = "=== rc-tray start "
-    private static let installMark = "=== rc-tray installed ==="
+    static let startMark = "=== afkd start "
+    private static let installMark = "=== afkd installed ==="
     private static let readLimit = 256 * 1024
     private static let sizeLimit = 1024 * 1024
 

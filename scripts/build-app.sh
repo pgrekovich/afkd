@@ -1,13 +1,13 @@
 #!/bin/sh
-# Builds build/rc-tray.app. Without SIGN_IDENTITY the signature is ad hoc: good for this Mac only.
+# Builds build/afkd.app. Without SIGN_IDENTITY the signature is ad hoc: good for this Mac only.
 # VERSION overrides the version from Info.plist.
 set -eu
 cd "$(dirname "$0")/.."
 swift build -c release --arch arm64
-app=build/rc-tray.app
+app=build/afkd.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp .build/release/RcTray "$app/Contents/MacOS/RcTray"
+cp .build/release/Afkd "$app/Contents/MacOS/Afkd"
 cp Resources/Info.plist "$app/Contents/Info.plist"
 cp Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 if [ -n "${VERSION:-}" ]; then

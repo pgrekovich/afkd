@@ -11,7 +11,7 @@ struct LaunchJob: Sendable {
     private static let domain = "gui/\(getuid())"
     private static let library = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library")
     static let plistDirectory = library.appending(path: "LaunchAgents")
-    static let logDirectory = library.appending(path: "Logs/rc-tray")
+    static let logDirectory = library.appending(path: "Logs/afkd")
 
     /// Метка папки: понятный слаг плюс хеш пути, чтобы одноимённые папки не столкнулись.
     static func label(prefix: String, folder: Folder) -> String {

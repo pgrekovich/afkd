@@ -1,9 +1,9 @@
 #!/bin/sh
-# Builds, signs, notarizes and packages build/rc-tray-<version>.dmg.
+# Builds, signs, notarizes and packages build/afkd-<version>.dmg.
 #
-#   SIGN_IDENTITY="Developer ID Application: ..." NOTARY_PROFILE=rc-tray scripts/release.sh 1.0.0
+#   SIGN_IDENTITY="Developer ID Application: ..." NOTARY_PROFILE=afkd scripts/release.sh 1.0.0
 #
-# The profile is created once with `xcrun notarytool store-credentials rc-tray`.
+# The profile is created once with `xcrun notarytool store-credentials afkd`.
 set -eu
 cd "$(dirname "$0")/.."
 VERSION="${1:?usage: release.sh <version>}"
@@ -16,8 +16,8 @@ notarize() {
 }
 
 scripts/build-app.sh
-app=build/rc-tray.app
-dmg="build/rc-tray-$VERSION.dmg"
+app=build/afkd.app
+dmg="build/afkd-$VERSION.dmg"
 
 # The app gets its own ticket, so it opens offline after being copied out of the image.
 ditto -c -k --keepParent "$app" build/notarize.zip
@@ -27,9 +27,9 @@ xcrun stapler staple "$app"
 
 rm -rf build/dmg "$dmg"
 mkdir build/dmg
-ditto "$app" build/dmg/rc-tray.app
+ditto "$app" build/dmg/afkd.app
 ln -s /Applications build/dmg/Applications
-hdiutil create -volname "rc-tray $VERSION" -srcfolder build/dmg -ov -format UDZO "$dmg"
+hdiutil create -volname "afkd $VERSION" -srcfolder build/dmg -ov -format UDZO "$dmg"
 rm -rf build/dmg
 codesign --force --timestamp --sign "$SIGN_IDENTITY" "$dmg"
 notarize "$dmg"

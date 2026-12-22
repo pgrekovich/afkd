@@ -12,7 +12,7 @@ enum Shell {
         _ executable: String, _ arguments: [String],
         environment: [String: String]? = nil, timeout: TimeInterval = 20
     ) -> Result {
-        let outputURL = FileManager.default.temporaryDirectory.appending(path: "rc-tray-\(UUID().uuidString)")
+        let outputURL = FileManager.default.temporaryDirectory.appending(path: "afkd-\(UUID().uuidString)")
         FileManager.default.createFile(atPath: outputURL.path, contents: nil, attributes: [.posixPermissions: 0o600])
         defer { try? FileManager.default.removeItem(at: outputURL) }
         guard let output = try? FileHandle(forWritingTo: outputURL) else {
@@ -38,7 +38,7 @@ enum Shell {
 
     /// Минимальное окружение с PATH логин-шелла: без него в сессиях не будет git, node, mise.
     static func loginEnvironment() -> [String: String] {
-        let mark = "__RC_TRAY__"
+        let mark = "__AFKD__"
         let output = run("/bin/zsh", ["-lic", "print -rn -- \"\(mark)${PATH}\(mark)\""]).output
         let parts = output.components(separatedBy: mark)
         let own = ProcessInfo.processInfo.environment

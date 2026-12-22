@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import RcTray
+@testable import Afkd
 
 @Suite struct FolderStateTests {
     static let now = Date(timeIntervalSince1970: 1_000_000)
@@ -10,8 +10,8 @@ import Testing
         _ runs: [(ago: Int, output: String)], pid: Int32? = nil, loaded: Bool = true,
         edit: (inout FolderState.Facts) -> Void = { _ in }
     ) -> FolderState {
-        let log = "=== rc-tray installed ===\n" + runs.enumerated().map { index, run in
-            "=== rc-tray start \(index + 1) \(1_000_000 - run.ago)\n\(run.output)\n"
+        let log = "=== afkd installed ===\n" + runs.enumerated().map { index, run in
+            "=== afkd start \(index + 1) \(1_000_000 - run.ago)\n\(run.output)\n"
         }.joined()
         var facts = FolderState.Facts(
             status: .init(loaded: loaded, pid: pid), log: RunLog(log), now: Self.now)
@@ -47,7 +47,7 @@ import Testing
     }
 
     @Test func manualRestartIsNotFailure() {
-        let log = RunLog("=== rc-tray start 1 5\nboom\n=== rc-tray installed ===\n=== rc-tray start 2 9\nReady\n")
+        let log = RunLog("=== afkd start 1 5\nboom\n=== afkd installed ===\n=== afkd start 2 9\nReady\n")
         #expect(log.runs.map(\.pid) == [2])
         #expect(log.runs.first?.output == "Ready\n")
     }

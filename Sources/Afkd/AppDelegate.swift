@@ -31,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
         }
         menu = StatusMenu(store: store, app: self)
+        if !store.config.folders.isEmpty { requestNotifications() }
         store.start()
     }
 
@@ -90,8 +91,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// С первой папкой появляется смысл следить за состоянием и предупреждать.
-    private func prepareFirstUse() {
+    /// Система спрашивает только один раз, повторный вызов безвреден.
+    private func requestNotifications() {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    }
+
+    private func prepareFirstUse() {
+        requestNotifications()
         try? SMAppService.mainApp.register()
     }
 
@@ -137,7 +143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let text = await store.diagnostics()
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)
-            alert("Диагностика скопирована", "Вставьте её в сообщение тому, кто помогает с rc-tray.")
+            alert("Диагностика скопирована", "Вставьте её в сообщение тому, кто помогает с afkd.")
         }
     }
 

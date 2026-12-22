@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import RcTray
+@testable import Afkd
 
 @Suite struct ClaudeAgentTests {
     let agent = ClaudeAgent()

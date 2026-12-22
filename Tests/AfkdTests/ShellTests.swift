@@ -1,10 +1,10 @@
 import Foundation
 import Testing
-@testable import RcTray
+@testable import Afkd
 
 @Suite struct ShellTests {
     @Test func pathComesFromLoginShell() throws {
-        let home = FileManager.default.temporaryDirectory.appending(path: "rc-tray-zsh-\(UUID().uuidString)")
+        let home = FileManager.default.temporaryDirectory.appending(path: "afkd-zsh-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
         // Шумный .zshrc с фоновым процессом: ни то ни другое мешать не должно.
