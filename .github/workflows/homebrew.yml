@@ -1,0 +1,67 @@
+name: Homebrew
+
+# Publishes the cask of a released version to pgrekovich/homebrew-tap. Runs after every release,
+# and by hand for the first publication: gh workflow run homebrew.yml -f tag=v1.0.0
+on:
+  workflow_call:
+    inputs:
+      tag: { type: string, required: true }
+    secrets:
+      TAP_TOKEN: { required: false }
+  workflow_dispatch:
+    inputs:
+      tag: { type: string, required: true, description: Release tag }
+
+permissions:
+  contents: read
+
+jobs:
+  cask:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      # brew downloads without a login, so a cask for a private repository is broken for everyone.
+      - name: Check that the repository is public
+        id: repo
+        run: |
+          private="$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)"
+          echo "private=$private" >> "$GITHUB_OUTPUT"
+          [ "$private" = false ] || echo "::notice::The repository is private, the cask is not published"
+
+      # A fine-grained token with contents write on the tap only: the workflow's own token
+      # cannot push to another repository.
+      - name: Check the tap token
+        if: steps.repo.outputs.private == 'false'
+        env:
+          TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
+        run: '[ -n "$TAP_TOKEN" ] || { echo "::error::secret TAP_TOKEN is not set"; exit 1; }'
+
+      - uses: actions/checkout@v4
+        if: steps.repo.outputs.private == 'false'
+
+      - uses: actions/checkout@v4
+        if: steps.repo.outputs.private == 'false'
+        with:
+          repository: pgrekovich/homebrew-tap
+          token: ${{ secrets.TAP_TOKEN }}
+          path: tap
+
+      - name: Publish
+        if: steps.repo.outputs.private == 'false'
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          # The checksum comes from the published file, the one brew will download.
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "afkd-$version.dmg"
+          scripts/cask.sh "$version" "afkd-$version.dmg" > tap/Casks/afkd.rb
+          ruby -c tap/Casks/afkd.rb
+          cd tap
+          git add Casks/afkd.rb
+          git diff --cached --quiet && { echo "Already at $version"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: afkd $version"
+          git push

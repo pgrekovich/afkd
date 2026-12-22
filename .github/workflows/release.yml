@@ -99,3 +99,11 @@ jobs:
           cat release-notes.md
           gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" \
             --notes-file release-notes.md "$DMG"
+
+  homebrew:
+    needs: release
+    uses: ./.github/workflows/homebrew.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets:
+      TAP_TOKEN: ${{ secrets.TAP_TOKEN }}

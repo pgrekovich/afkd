@@ -28,3 +28,11 @@ jobs:
         run: |
           scripts/build-app.sh
           codesign --verify --deep --strict build/afkd.app
+
+      # brew style wants the cask in a tap. The checksum is of an empty file: nothing is downloaded.
+      - name: Lint the Homebrew cask
+        run: |
+          tap="$(brew --repository)/Library/Taps/pgrekovich/homebrew-lint"
+          mkdir -p "$tap/Casks"
+          scripts/cask.sh 1.0.0 /dev/null > "$tap/Casks/afkd.rb"
+          brew style --cask pgrekovich/lint/afkd

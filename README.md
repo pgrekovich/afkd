@@ -32,8 +32,15 @@ Claude Code installed and signed in with a claude.ai subscription.
 
 ## Install
 
-Download the DMG from the [latest release](../../releases/latest) and drag afkd into
+```sh
+brew install --cask pgrekovich/tap/afkd
+```
+
+Or download the DMG from the [latest release](../../releases/latest) and drag afkd into
 Applications. Releases are signed with a Developer ID and notarized by Apple.
+
+`brew upgrade` leaves the servers running. `brew uninstall` does too: add `--zap` to remove them
+together with the config and logs, or use More > Remove Everything first.
 
 Click the menu bar icon, choose Add Folder and answer Claude Code's question about trust. That
 is it: the folder is now in the Claude app on your phone.
