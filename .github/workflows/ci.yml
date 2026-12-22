@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: swift --version
+
+      # Includes tests that load real LaunchAgents running a fake `claude`.
+      - name: Test
+        run: swift test
+
+      # Catches breakage that only shows up in a release build or in bundle assembly.
+      - name: Build the app bundle
+        run: |
+          scripts/build-app.sh
+          codesign --verify --deep --strict build/rc-tray.app
