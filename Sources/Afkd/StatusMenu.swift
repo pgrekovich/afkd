@@ -23,20 +23,22 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSWindowDelegate {
     }
 
     private func updateIcon() {
-        let (symbol, color, text): (String, NSColor?, String) = switch store.worst {
-        case .off: ("antenna.radiowaves.left.and.right.slash", nil, "нет включённых папок")
-        case .good: ("antenna.radiowaves.left.and.right", nil, "всё работает")
-        case .waiting: ("antenna.radiowaves.left.and.right", nil, "запускается")
-        case .attention: ("exclamationmark.triangle.fill", .systemYellow, "нужно внимание")
-        case .bad: ("exclamationmark.triangle.fill", .systemRed, "есть поломка")
+        let (image, text): (NSImage?, String) = switch store.worst {
+        case .off: (Glyph.image(onAir: false), "нет включённых папок")
+        case .good: (Glyph.image(onAir: true), "всё работает")
+        case .waiting: (Glyph.image(onAir: true), "запускается")
+        case .attention: (Self.warning(.systemYellow), "нужно внимание")
+        case .bad: (Self.warning(.systemRed), "есть поломка")
         }
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "afkd: \(text)")
-        item.button?.image = color.map {
-            image?.withSymbolConfiguration(.init(paletteColors: [$0])) ?? NSImage()
-        } ?? image
-        item.button?.image?.isTemplate = color == nil
+        image?.accessibilityDescription = "afkd: \(text)"
+        item.button?.image = image
         item.button?.appearsDisabled = store.worst == .waiting
         item.button?.toolTip = "afkd: \(text)"
+    }
+
+    private static func warning(_ color: NSColor) -> NSImage? {
+        NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(paletteColors: [color]))
     }
 
     // MARK: Меню

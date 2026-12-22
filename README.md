@@ -56,6 +56,9 @@ Russian: [SPEC.md](SPEC.md).
 
 ## Development
 
+The icons come from `design/*.svg`: `swift scripts/make-icon.swift` renders the app icon, and
+`Glyph.swift` draws the same shape in the menu bar.
+
 ```sh
 swift test   # loads real LaunchAgents with a fake claude, then removes them
 ```
