@@ -8,7 +8,9 @@ is laid out. `CLAUDE.md` is a symlink to this file; edit `AGENTS.md`.
 
 - launchd supervises the servers, the app is only a remote control for it. Servers must survive
   quitting, crashing and updating the app. Starting the app must not restart a healthy server.
-- `config.json` is the source of truth. Plists are generated from it and never edited by hand.
+- `~/.config/afkd/config.json` is the source of truth. Plists are generated from it and never
+  edited by hand. People edit the config and keep it in dotfiles: write through symlinks, reject
+  unknown keys, and never treat a broken or missing file as an empty one.
 - Never answer for the user. Folder trust and sign-in are asked by the CLI in a visible terminal.
   Do not write `hasTrustDialogAccepted` or anything else to `~/.claude.json`.
 - Everything must be fixable by someone who has never opened a terminal: each bad state gives a

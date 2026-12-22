@@ -12,7 +12,7 @@ import Testing
     init() throws {
         let temporary = FileManager.default.temporaryDirectory.appending(path: "afkd-tests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
-        root = temporary.resolvingSymlinksInPath()
+        root = URL(fileURLWithPath: Folder.realPath(temporary))
         // The mode file in the server's folder sets the behavior.
         let fake = root.appending(path: "claude")
         try """
@@ -32,8 +32,8 @@ import Testing
         let config = Config(executables: ["claude": fake.path])
         let configURL = root.appending(path: "config/config.json")
         try FileManager.default.createDirectory(at: configURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try JSONEncoder().encode(config).write(to: configURL)
-        store = try Store(configURL: configURL, prefix: prefix)
+        try config.json().write(to: configURL)
+        store = Store(configURL: configURL, prefix: prefix)
         store.onError = { Issue.record("\($0)") }
     }
 
@@ -41,7 +41,7 @@ import Testing
         let url = root.appending(path: name)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         try mode.write(to: url.appending(path: "mode"), atomically: true, encoding: .utf8)
-        return Folder(path: url.path, agent: "claude")
+        return Folder(path: Folder.realPath(url), agent: "claude")
     }
 
     private func wait(_ folder: Folder, _ expected: FolderState, seconds: Double = 10) async -> Bool {
@@ -169,10 +169,61 @@ import Testing
         await cleanUp()
     }
 
-    @Test func unreadableConfigIsNotTreatedAsEmpty() async throws {
-        let url = root.appending(path: "broken.json")
-        try "{".write(to: url, atomically: true, encoding: .utf8)
-        #expect(throws: (any Error).self) { try Store(configURL: url, prefix: prefix) }
+    @Test func brokenConfigLeavesServersAlone() async throws {
+        let folder = try folder("a")
+        store.add(folder)
+        #expect(await wait(folder, .working))
+        let pid = job(folder).status.pid
+        let good = try Data(contentsOf: store.configURL)
+
+        for broken in ["{", #"{"folders": [], "keepAwke": true}"#, nil] {
+            if let broken {
+                try broken.write(to: store.configURL, atomically: true, encoding: .utf8)
+            } else { try FileManager.default.removeItem(at: store.configURL) }
+            #expect(!store.reload())
+            #expect(store.configError != nil)
+            #expect(store.config.folders == [folder])
+            // A fresh start with the same file must not touch them either.
+            if broken != nil {
+                let fresh = Store(configURL: store.configURL, prefix: prefix)
+                fresh.apply()
+                await fresh.settle()
+            }
+            #expect(job(folder).status.pid == pid)
+        }
+
+        // The menu does not overwrite a file it could not read.
+        try "{".write(to: store.configURL, atomically: true, encoding: .utf8)
+        var refused = false
+        store.onError = { _ in refused = true }
+        store.setKeepAwake(true)
+        #expect(refused)
+        #expect(try String(contentsOf: store.configURL, encoding: .utf8) == "{")
+        store.onError = { Issue.record("\($0)") }
+
+        try good.write(to: store.configURL)
+        store.reload()
+        #expect(store.configError == nil)
+        await cleanUp()
+    }
+
+    @Test func handEditsAreAppliedAndLinkSurvivesSaving() async throws {
+        let folder = try folder("a")
+        let real = root.appending(path: "dotfiles/afkd.json")
+        try FileManager.default.createDirectory(at: real.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: store.configURL, to: real)
+        try FileManager.default.createSymbolicLink(at: store.configURL, withDestinationURL: real)
+
+        store.start()
+        var edited = store.config
+        edited.folders = [folder]
+        try edited.json().write(to: real)
+        #expect(await wait(folder, .working))
+
+        store.setKeepAwake(true)
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: store.configURL.path) == real.path)
+        #expect(try Config(json: Data(contentsOf: real)).keepAwake)
+        store.setKeepAwake(false)
         await cleanUp()
     }
 }

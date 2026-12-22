@@ -38,6 +38,32 @@ Applications. Releases are signed with a Developer ID and notarized by Apple.
 Click the menu bar icon, choose Add Folder and answer Claude Code's question about trust. That
 is it: the folder is now in the Claude app on your phone.
 
+## Config
+
+Everything lives in `~/.config/afkd/config.json`. The menu writes it, and you can edit it by hand
+(More > Edit Config): changes apply within seconds.
+
+```json
+{
+  "folders": [
+    { "path": "~/notes" },
+    { "path": "~/Projects/website", "name": "Website", "permissions": "acceptEdits", "separateWorktrees": true },
+    { "path": "~/Projects/old", "enabled": false }
+  ],
+  "keepAwake": false,
+  "launchAtLogin": true,
+  "executables": { "claude": "~/.local/bin/claude" }
+}
+```
+
+- `path` is the only required key. `permissions` is `standard`, `acceptEdits`, `plan` or `auto`.
+- Changing a folder restarts its server. A new folder may first need an answer about trust: its dot
+  turns yellow, and the menu has the button.
+- A mistake never stops your servers. The menu says what is wrong, and the last good config stays
+  in force until you fix it.
+- To keep it in dotfiles, make the file a symlink. The menu writes through the link and leaves it
+  in place.
+
 ## Build
 
 Needs Xcode 16 or newer.
@@ -52,8 +78,8 @@ servers and deletes their LaunchAgents, logs and settings. Then trash the app.
 
 ## How it works
 
-- `Store` owns `~/Library/Application Support/afkd/config.json` and brings launchd in line with
-  it. Every button is a config edit followed by `apply`.
+- `Store` owns the config file and brings launchd in line with it. Every button is a config edit
+  followed by `apply`.
 - `LaunchJob` is one `~/Library/LaunchAgents/com.pgrekovich.afkd.*` plist. Stray plists with that prefix
   are removed.
 - `RunLog` splits `~/Library/Logs/afkd/<label>.log` into runs. `FolderState` derives the state

@@ -18,10 +18,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = Self.mainMenu()
-        do { store = try Store() } catch {
-            alert("Couldn't Read Settings", "\(Store.defaultConfigURL.path)\n\n\(error.localizedDescription)")
-            return NSApp.terminate(nil)
-        }
+        store = Store()
+        store.onConfig = { [weak self] in self?.syncLoginItem($0.launchAtLogin) }
         store.onError = { [weak self] in self?.alert("Something Went Wrong", $0) }
         store.notify = { title, text in
             let content = UNMutableNotificationContent()
@@ -54,8 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return alert("Claude Code Not Found", "Install it, or set its path in the More menu.")
         }
         for url in urls {
-            // The real path on disk: the CLI remembers trust by it.
-            let path = (try? url.resourceValues(forKeys: [.canonicalPathKey]).canonicalPath) ?? url.path
+            let path = Folder.realPath(url)
             if let reason = store.refusal(path: path) {
                 alert("Can't Add This Folder", reason)
             } else {
@@ -82,8 +79,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 guard let self else { return }
                 terminals[folder.id] = nil
                 if passed {
-                    if store.config.folders.isEmpty { prepareFirstUse() }
+                    let isFirst = store.config.folders.isEmpty
                     store.add(folder)
+                    if isFirst { prepareFirstUse() }
                 }
                 store.resume(folder)
             }
@@ -98,7 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func prepareFirstUse() {
         requestNotifications()
-        try? SMAppService.mainApp.register()
+        store.setLaunchAtLogin(true)
     }
 
     func editSettings(_ folder: Folder) {
@@ -175,12 +173,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    var launchesAtLogin: Bool { SMAppService.mainApp.status == .enabled }
-
     func toggleLaunchAtLogin() {
-        do {
-            if launchesAtLogin { try SMAppService.mainApp.unregister() } else { try SMAppService.mainApp.register() }
-        } catch { alert("Couldn't Change the Login Item", error.localizedDescription) }
+        store.setLaunchAtLogin(!store.config.launchAtLogin)
+        // Turned off in System Settings: only the user can turn it back on there.
+        if store.config.launchAtLogin, SMAppService.mainApp.status == .requiresApproval {
+            SMAppService.openSystemSettingsLoginItems()
+        }
+    }
+
+    private func syncLoginItem(_ wanted: Bool) {
+        let service = SMAppService.mainApp
+        if wanted, service.status != .enabled { try? service.register() }
+        if !wanted, service.status == .enabled { try? service.unregister() }
+    }
+
+    func openConfig() {
+        if !FileManager.default.fileExists(atPath: store.configURL.path), store.configError == nil {
+            do { try store.save() } catch { return alert("Couldn't Create the Config", error.localizedDescription) }
+        }
+        NSWorkspace.shared.open(store.configURL)
     }
 
     func alert(_ title: String, _ text: String) {

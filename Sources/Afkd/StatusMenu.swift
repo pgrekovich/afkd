@@ -45,6 +45,11 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSWindowDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
+        if let error = store.configError {
+            menu.addItem(note("config.json: \(error)"))
+            menu.addItem(ActionItem("Edit Config…") { [app] in app.openConfig() })
+            menu.addItem(.separator())
+        }
         for folder in store.config.folders { menu.addItem(folderItem(folder)) }
         if !store.config.folders.isEmpty { menu.addItem(.separator()) }
 
@@ -52,7 +57,7 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSWindowDelegate {
         menu.addItem(ActionItem("Keep Mac Awake", checked: store.config.keepAwake) { [store] in
             store.setKeepAwake(!store.config.keepAwake)
         })
-        menu.addItem(ActionItem("Launch at Login", checked: app.launchesAtLogin) { [app] in app.toggleLaunchAtLogin() })
+        menu.addItem(ActionItem("Launch at Login", checked: store.config.launchAtLogin) { [app] in app.toggleLaunchAtLogin() })
         menu.addItem(.separator())
 
         for agent in Agents.all { addAgent(agent, to: menu) }
@@ -127,7 +132,8 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSWindowDelegate {
     }
 
     private func maintenanceItems() -> [NSMenuItem] {
-        [ActionItem("Copy Diagnostics") { [app] in app.copyDiagnostics() },
+        [ActionItem("Edit Config…") { [app] in app.openConfig() },
+         ActionItem("Copy Diagnostics") { [app] in app.copyDiagnostics() },
          ActionItem("Repair All") { [store] in store.repairAll() }]
             + Agents.all.map { agent in
                 ActionItem("\(agent.name) Path…") { [app] in app.chooseExecutable(agent) }

@@ -5,15 +5,21 @@ import Network
 @MainActor
 final class Store {
     private(set) var config = Config()
+    /// What is wrong with the config file. Meanwhile the last good config stays in force.
+    private(set) var configError: String?
     private(set) var states: [Folder.ID: FolderState] = [:]
     private(set) var links: [Folder.ID: URL] = [:]
     private(set) var logins: [String: LoginState] = [:]
     private(set) var runningMachineAgents: Set<String> = []
     var onChange: () -> Void = {}
+    var onConfig: (Config) -> Void = { _ in }
     var onError: (String) -> Void = { _ in }
     var notify: (_ title: String, _ text: String) -> Void = { _, _ in }
 
-    private let configURL: URL
+    let configURL: URL
+    private var configData: Data?
+    /// False until a config has been read: launchd must not be touched before that.
+    private var loaded = false
     private let prefix: String
     private var environment: [String: String] = [:]
     /// Folders in their first run right now: a folder cannot have two servers.
@@ -24,15 +30,12 @@ final class Store {
     private let network = NWPathMonitor()
 
     nonisolated static let defaultConfigURL = FileManager.default.homeDirectoryForCurrentUser
-        .appending(path: "Library/Application Support/afkd/config.json")
+        .appending(path: ".config/afkd/config.json")
 
-    init(configURL: URL = Store.defaultConfigURL, prefix: String = "com.pgrekovich.afkd") throws {
+    init(configURL: URL = Store.defaultConfigURL, prefix: String = "com.pgrekovich.afkd") {
         self.configURL = configURL
         self.prefix = prefix
-        // An unreadable config must not pass for an empty one: `apply` would remove every server.
-        if FileManager.default.fileExists(atPath: configURL.path) {
-            config = try JSONDecoder().decode(Config.self, from: Data(contentsOf: configURL))
-        }
+        reload()
     }
 
     /// Brings launchd in line with the config, then keeps watching.
@@ -41,10 +44,12 @@ final class Store {
             Task { @MainActor in self?.networkChanged(online: path.status == .satisfied) }
         }
         network.start(queue: .global())
+        if loaded { onConfig(config) }
         apply()
         Task { [weak self] in
             var tick = 0
             while let self {
+                if reload() { configChanged() }
                 await refreshStates()
                 if tick % 100 == 0 { await refreshAgents() }
                 tick += 1
@@ -53,7 +58,9 @@ final class Store {
         }
     }
 
-    var worst: FolderState.Severity { config.folders.map { state(of: $0).severity }.max() ?? .off }
+    var worst: FolderState.Severity {
+        max(config.folders.map { state(of: $0).severity }.max() ?? .off, configError == nil ? .off : .attention)
+    }
     var hasEnabled: Bool { config.folders.contains(where: \.enabled) }
 
     func state(of folder: Folder) -> FolderState {
@@ -109,16 +116,15 @@ final class Store {
     }
 
     func remove(_ folder: Folder) {
-        states[folder.id] = nil
-        links[folder.id] = nil
         change { $0.folders.removeAll { $0.id == folder.id } }
     }
 
     func setKeepAwake(_ on: Bool) { change { $0.keepAwake = on } }
 
+    func setLaunchAtLogin(_ on: Bool) { change { $0.launchAtLogin = on } }
+
     func setExecutable(_ path: String, agent: any Agent) {
         change { $0.executables[agent.id] = path }
-        Task { await refreshAgents() }
     }
 
     func restart(_ folder: Folder) { apply(restarting: [folder.id]) }
@@ -134,9 +140,12 @@ final class Store {
         config = Config()
         states = [:]
         links = [:]
+        loaded = true
         apply()
         await settle()
-        try? FileManager.default.removeItem(at: configURL.deletingLastPathComponent())
+        // If the file is a link into dotfiles, only the link goes away.
+        try? FileManager.default.removeItem(at: configURL)
+        rmdir(configURL.deletingLastPathComponent().path)
         try? FileManager.default.removeItem(at: LaunchJob.logDirectory)
         onChange()
     }
@@ -158,19 +167,70 @@ final class Store {
         return environment
     }
 
-    // MARK: launchd
+    // MARK: Config file
+
+    /// Reads the file if it has changed. True if there is a new config to apply.
+    @discardableResult
+    func reload() -> Bool {
+        let data = try? Data(contentsOf: configURL)
+        if data == configData, data != nil || loaded || configError != nil { return false }
+        configData = data
+        do {
+            let new = try parse(data)
+            let changed = !loaded || new != config
+            (config, configError, loaded) = (new, nil, true)
+            onChange()
+            return changed
+        } catch {
+            configError = error.localizedDescription
+            notify("afkd: config.json has a problem", error.localizedDescription)
+            onChange()
+            return false
+        }
+    }
+
+    /// Only a file that never existed means an empty config. A file that vanished, or a link that
+    /// leads nowhere, is a mistake: taking it for empty would remove every server.
+    private func parse(_ data: Data?) throws -> Config {
+        if let data { return try Config(json: data) }
+        let exists = (try? FileManager.default.attributesOfItem(atPath: configURL.path)) != nil
+        if loaded || exists { throw ConfigError("The file is missing or can't be read.") }
+        return Config()
+    }
 
     private func change(_ edit: (inout Config) -> Void) {
+        // Pick up an edit made a moment ago instead of overwriting it.
+        reload()
+        if let configError { return onError("Fix \(configURL.path) first. \(configError)") }
+        let old = config
         edit(&config)
-        do {
-            try FileManager.default.createDirectory(
-                at: configURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-            try encoder.encode(config).write(to: configURL, options: .atomic)
-        } catch { onError("Couldn't save settings: \(error.localizedDescription)") }
-        apply()
+        do { try save() } catch {
+            config = old
+            onError("Couldn't save \(configURL.path): \(error.localizedDescription)")
+        }
+        configChanged()
     }
+
+    /// Writes through a symlink: replacing the link itself would cut the file off from dotfiles.
+    func save() throws {
+        let target = configURL.resolvingSymlinksInPath()
+        try FileManager.default.createDirectory(
+            at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let data = try config.json()
+        try data.write(to: target, options: .atomic)
+        configData = data
+    }
+
+    private func configChanged() {
+        let ids = Set(config.folders.map(\.id))
+        states = states.filter { ids.contains($0.key) }
+        links = links.filter { ids.contains($0.key) }
+        onConfig(config)
+        apply()
+        Task { await refreshAgents() }
+    }
+
+    // MARK: launchd
 
     /// Waits for all queued operations.
     func settle() async { await queue.value }
@@ -178,6 +238,7 @@ final class Store {
     /// Brings launchd in line with the config. Operations run strictly in order, and the wanted
     /// state is computed when one runs, so rapid clicks are safe.
     func apply(restarting: Set<Folder.ID> = []) {
+        guard loaded else { return }
         for id in restarting where states[id] != nil { states[id] = .starting }
         pending += 1
         onChange()
@@ -359,6 +420,7 @@ final class Store {
             "afkd \(version), macOS \(system.majorVersion).\(system.minorVersion).\(system.patchVersion)",
             "Network: \(online ? "up" : "down"). Keep awake: \(config.keepAwake ? "yes" : "no")",
         ]
+        if let configError { lines.append("Config: \(configError)") }
         for agent in Agents.all {
             guard let executable = executable(agent) else {
                 lines.append("\(agent.name): not found")
