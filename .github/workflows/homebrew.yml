@@ -39,10 +39,10 @@ jobs:
           TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
         run: '[ -n "$TAP_TOKEN" ] || { echo "::error::secret TAP_TOKEN is not set"; exit 1; }'
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.repo.outputs.private == 'false'
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.repo.outputs.private == 'false'
         with:
           repository: pgrekovich/homebrew-tap
