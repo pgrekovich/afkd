@@ -28,6 +28,14 @@ whether they work. The name is AFK plus the `d` of a Unix daemon.
 
 Claude Code installed and signed in with a claude.ai subscription.
 
+## Install
+
+Download the DMG from the [latest release](../../releases/latest) and drag afkd into
+Applications. Releases are signed with a Developer ID and notarized by Apple.
+
+Click the menu bar icon, choose Add Folder and answer Claude Code's question about trust. That
+is it: the folder is now in the Claude app on your phone.
+
 ## Build
 
 Needs Xcode 16 or newer.
