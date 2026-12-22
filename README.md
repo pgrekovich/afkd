@@ -9,6 +9,8 @@
 
 <p align="center"><sub>macOS 14+ · Apple silicon · MIT · Unofficial, not affiliated with Anthropic</sub></p>
 
+<p align="center"><img src="design/menu.png" width="489" alt="The afkd menu: three folders with their states, and the actions for one of them"></p>
+
 ## Why
 
 `claude remote-control` lets the Claude app on your phone start sessions on your Mac, but it
