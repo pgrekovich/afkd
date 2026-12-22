@@ -59,6 +59,10 @@ jobs:
           security import "$CERT" -k "$KEYCHAIN" -P "$CERT_PASSWORD" \
             -T /usr/bin/codesign -T /usr/bin/security
           rm "$CERT"
+          # The exported file holds no intermediate, and without it the identity is not valid.
+          curl --fail --silent --show-error --retry 3 -o "$RUNNER_TEMP/g2.cer" \
+            https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer
+          security import "$RUNNER_TEMP/g2.cer" -k "$KEYCHAIN"
           # Without this codesign waits forever for a dialog no one can click.
           security set-key-partition-list -S apple-tool:,apple: \
             -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
