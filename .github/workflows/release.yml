@@ -1,0 +1,97 @@
+name: Release
+
+# Tag-driven: pushing v1.0.0 builds, signs, notarizes and publishes that version. The tag is
+# the single source of truth, nothing has to be edited in the repo to cut a release.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+env:
+  SIGN_IDENTITY: "Developer ID Application: Pavel Hrakovich (7NMK8Z4NF4)"
+  NOTARY_PROFILE: afkd
+
+jobs:
+  release:
+    runs-on: macos-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Release notes come from the commits since the previous tag.
+          fetch-depth: 0
+
+      # Fails in seconds with a clear message instead of deep inside codesign.
+      - name: Check secrets
+        env:
+          MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          missing=0
+          for name in MACOS_CERT_P12_BASE64 MACOS_CERT_PASSWORD APPLE_ID APPLE_TEAM_ID APPLE_APP_PASSWORD; do
+            [ -n "${!name}" ] || { echo "::error::secret $name is not set"; missing=1; }
+          done
+          exit $missing
+
+      - name: Test
+        run: swift test
+
+      # An ephemeral keychain. The runner is destroyed after the job either way.
+      - name: Import signing certificate
+        env:
+          CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEYCHAIN=build.keychain
+          KEYCHAIN_PASSWORD="$(openssl rand -base64 24)"
+          CERT="$RUNNER_TEMP/cert.p12"
+          echo "$CERT_P12_BASE64" | base64 --decode > "$CERT"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$CERT" -k "$KEYCHAIN" -P "$CERT_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/security
+          rm "$CERT"
+          # Without this codesign waits forever for a dialog no one can click.
+          security set-key-partition-list -S apple-tool:,apple: \
+            -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" login.keychain
+          security find-identity -v -p codesigning "$KEYCHAIN" | grep -F "$SIGN_IDENTITY"
+
+      - name: Store notarization credentials
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          xcrun notarytool store-credentials "$NOTARY_PROFILE" \
+            --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD"
+
+      # Also runs stapler validate and the Gatekeeper assessment.
+      - name: Build, sign, notarize
+        run: scripts/release.sh "${GITHUB_REF_NAME#v}"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          DMG="afkd-${GITHUB_REF_NAME#v}.dmg"
+          cd build
+          {
+            ../scripts/release-notes.sh "$GITHUB_REF_NAME"
+            printf '\n## Install\n\n'
+            printf 'Open the disk image, drag afkd into Applications, launch it. Signed with a\n'
+            printf 'Developer ID and notarized by Apple. Requires macOS 14 or newer on Apple silicon.\n\n'
+            printf '`shasum -a 256`\n\n```\n%s\n```\n' "$(shasum -a 256 "$DMG")"
+          } > release-notes.md
+          cat release-notes.md
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" \
+            --notes-file release-notes.md "$DMG"

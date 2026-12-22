@@ -62,8 +62,12 @@ The icons come from `design/*.svg`: `swift scripts/make-icon.swift` renders the 
 swift test   # loads real LaunchAgents with a fake claude, then removes them
 ```
 
-Release: `scripts/release.sh <version>` signs, notarizes and builds the disk image,
-`scripts/release-notes.sh v<version>` writes the notes from commit subjects.
+Releases: push a tag, CI does the rest (tests, signing, notarization, disk image, notes from
+commit subjects).
+
+```sh
+git tag v1.0.0 && git push origin v1.0.0
+```
 
 ## License
 
