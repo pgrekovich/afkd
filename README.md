@@ -60,8 +60,8 @@ servers and deletes their LaunchAgents, logs and settings. Then trash the app.
   from it, `launchctl print` and the sign-in check.
 - `TerminalWindow` shows the CLI when a person has to answer.
 
-Everything specific to one CLI sits behind the `Agent` protocol in `Agent.swift`. Design notes, in
-Russian: [SPEC.md](SPEC.md).
+Everything specific to one CLI sits behind the `Agent` protocol in `Agent.swift`. Rules
+for changes and what we learned about the CLI: [AGENTS.md](AGENTS.md).
 
 ## Development
 
